@@ -235,7 +235,48 @@ function renderSaveStatus(){ const el=document.getElementById('sv'); if(el) el.t
 function resetAll(){
   if(!confirm('¿Borrar todos los datos incluido el historial? Esta acción no se puede deshacer.')) return;
   try{ localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(HISTORY_KEY); }catch(e){}
+  fileTx(st=>st.clear()); files=[];
   state=defaultState(); history=[]; activeTab='resumen'; render();
+}
+
+/* ===================== ADJUNTOS (IndexedDB) ===================== */
+let files = [];
+function fileTx(work){
+  return new Promise((ok,fail)=>{
+    const open = indexedDB.open('budget-files',1);
+    open.onupgradeneeded = ()=>open.result.createObjectStore('files',{keyPath:'id'});
+    open.onerror = ()=>fail(open.error);
+    open.onsuccess = ()=>{
+      const db=open.result, tx=db.transaction('files','readwrite');
+      const out=work(tx.objectStore('files'));
+      tx.oncomplete=()=>{ db.close(); ok(out&&out.result); };
+      tx.onabort=()=>{ db.close(); fail(tx.error); };
+    };
+  });
+}
+async function addFiles(projectId,input){
+  for(const f of Array.from(input.files)){
+    const item={id:uid(), projectId, name:f.name, size:f.size, blob:f};
+    try{ await fileTx(st=>st.put(item)); files.push(item); }
+    catch(e){ alert('No se pudo guardar '+f.name); }
+  }
+  render();
+}
+function downloadFile(id){
+  const f=files.find(x=>x.id===id); if(!f) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(f.blob); a.download=f.name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function removeFile(id){
+  if(!confirm('¿Eliminar este archivo adjunto?')) return;
+  await fileTx(st=>st.delete(id)); files=files.filter(f=>f.id!==id); render();
+}
+function renderFiles(pid){
+  const rows=files.filter(f=>f.projectId===pid).map(f=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:12.5px">
+    <button onclick="downloadFile('${f.id}')" style="background:none;border:none;text-decoration:underline;cursor:pointer;text-align:left;word-break:break-all">📎 ${esc(f.name)} (${Math.ceil(f.size/1024)} KB)</button>
+    <button onclick="removeFile('${f.id}')" style="background:none;border:none;cursor:pointer">✕</button></div>`).join('');
+  return `<div style="margin:10px 0"><b style="font-size:12px">Archivos del proyecto</b>${rows}
+    <input type="file" multiple onchange="addFiles('${pid}',this)" style="display:block;margin-top:6px;font-size:12px;max-width:100%"></div>`;
 }
 
 /* ===================== HELPERS ===================== */
@@ -248,7 +289,8 @@ function esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 
 function parseNum(raw){
   if(raw===''||raw==null) return '';
-  const s=String(raw).trim(); if(!s) return '';
+  let s=String(raw).replace(/[$\s]/g,''); if(!s) return '';
+  if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
   const ld=s.lastIndexOf('.'), lc=s.lastIndexOf(',');
   let n;
   if(ld>lc) n=parseFloat(s.replace(/,/g,''));
@@ -763,22 +805,30 @@ function computeProjection(){
 }
 
 /* ===================== MUTATORS ===================== */
+let renderTimer;
+function renderSoon(){ clearTimeout(renderTimer); renderTimer=setTimeout(render,150); }
 function addItem(list,base){ state[list].push(Object.assign({id:uid()},base)); scheduleSave();render(); }
-function removeItem(list,id){ state[list]=state[list].filter(i=>i.id!==id); scheduleSave();render(); }
+function removeItem(list,id){
+  if(list==='projects'){
+    if(!confirm('¿Eliminar el proyecto y sus archivos adjuntos?')) return;
+    files.filter(f=>f.projectId===id).forEach(f=>fileTx(st=>st.delete(f.id)));
+    files=files.filter(f=>f.projectId!==id);
+  }
+  state[list]=state[list].filter(i=>i.id!==id); scheduleSave();render(); }
 function updateItem(list,id,field,val,isNum){
   const it=state[list].find(i=>i.id===id); if(!it) return;
-  it[field]=isNum?parseNum(val):val; scheduleSave();render();
+  it[field]=isNum?parseNum(val):val; scheduleSave();renderSoon();
 }
 function updateMonth(v){ state.month=v; scheduleSave(); }
-function updateSetting(f,v){ state[f]=parseNum(v)||0; scheduleSave();render(); }
-function updateEmergency(f,v){ state.emergency[f]=parseNum(v)||0; scheduleSave();render(); }
-function updateWealth(f,v){ state[f]=parseNum(v)||0; scheduleSave();render(); }
-function updateEcon(f,v,isNum){ state.econ[f]=isNum?(parseNum(v)||0):v; scheduleSave();render(); }
+function updateSetting(f,v){ state[f]=parseNum(v)||0; scheduleSave();renderSoon(); }
+function updateEmergency(f,v){ state.emergency[f]=parseNum(v)||0; scheduleSave();renderSoon(); }
+function updateWealth(f,v){ state[f]=parseNum(v)||0; scheduleSave();renderSoon(); }
+function updateEcon(f,v,isNum){ state.econ[f]=isNum?(parseNum(v)||0):v; scheduleSave();renderSoon(); }
 function updateGcal(f,v){ state.gcal[f]=v; scheduleSave(); }
-function updateScenario(i,v){ state.scenarios[i].amount=parseNum(v)||0; scheduleSave();render(); }
+function updateScenario(i,v){ state.scenarios[i].amount=parseNum(v)||0; scheduleSave();renderSoon(); }
 function updateProjectItem(id,f,v,isNum){
   const p=(state.projects||[]).find(p=>p.id===id); if(!p) return;
-  p[f]=isNum?(parseNum(v)||0):v; scheduleSave();render();
+  p[f]=isNum?(parseNum(v)||0):v; scheduleSave();renderSoon();
 }
 function switchTab(t){
   activeTab=t;
@@ -836,13 +886,12 @@ function closeMonth(){
   state.month = newMonthLabel.charAt(0).toUpperCase()+newMonthLabel.slice(1);
   state.income = [];
   state.variable = (state.variable||[]).map(v=>({...v, spent:0}));
-  state.debts = (state.debts||[]).map(d=>({...d, paid:false}));
+  state.debts = (state.debts||[]).map(d=>({...d, paid:false,
+    ...(d.type==='cuotas' && d.paid && debtRemainingInstallments(d)>0 ? {paidInstallments:(Number(d.paidInstallments)||0)+1} : {})}));
   state.savingsBalance = (Number(state.savingsBalance)||0) + t.savingsAmt;
   const invItemsTotal = (state.investItems||[]).reduce((a,i)=>a+(Number(i.amount)||0),0);
-  if(invItemsTotal>0){
-    if(state.investItems.length===1){
-      state.investItems[0].amount = (Number(state.investItems[0].amount)||0) + t.investAmt;
-    }
+  if(invItemsTotal>0 && state.investItems.length===1){
+    state.investItems[0].amount = invItemsTotal + t.investAmt;
   } else {
     state.investBalance = (Number(state.investBalance)||0) + t.investAmt;
   }
@@ -1102,8 +1151,8 @@ function renderResumen(t){
   <div class="card">
     <div class="card-title">Ajustes globales</div>
     <div class="field-row">
-      <div class="field"><label>% Ahorro mensual</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" oninput="updateSetting('savingsPercent',this.value)"></div>
-      <div class="field"><label>% Inversión mensual</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" oninput="updateSetting('investPercent',this.value)"></div>
+      <div class="field"><label>% Ahorro mensual</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" onchange="updateSetting('savingsPercent',this.value)"></div>
+      <div class="field"><label>% Inversión mensual</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" onchange="updateSetting('investPercent',this.value)"></div>
     </div>
   </div>
   <div style="background:linear-gradient(135deg,var(--ink) 0%,var(--ink-soft) 100%);border-radius:var(--radius);padding:20px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
@@ -1121,7 +1170,7 @@ function renderSimpleTable({list,listName,nameLbl,amtLbl,totalLbl}){
   const total=sum(list,'amount');
   const rows=list.length?list.map(it=>`<tr>
     <td><input type="text" data-fk="${listName}:${it.id}:name" value="${esc(it.name||'')}" placeholder="Nombre" oninput="updateItem('${listName}','${it.id}','name',this.value,false)"></td>
-    <td class="num"><input type="text" inputmode="decimal" data-fk="${listName}:${it.id}:amount" value="${it.amount===''?'':it.amount}" placeholder="0" oninput="updateItem('${listName}','${it.id}','amount',this.value,true)"></td>
+    <td class="num"><input type="text" inputmode="decimal" data-fk="${listName}:${it.id}:amount" value="${it.amount===''?'':it.amount}" placeholder="0" onchange="updateItem('${listName}','${it.id}','amount',this.value,true)"></td>
     <td><button class="row-del" onclick="removeItem('${listName}','${it.id}')">✕</button></td>
   </tr>`).join(''):`<tr><td colspan="3"><div class="empty-state">Agregá el primero abajo.</div></td></tr>`;
   return `<table class="ledger"><thead><tr><th>${nameLbl}</th><th style="text-align:right">${amtLbl}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
@@ -1138,8 +1187,8 @@ function renderVariables(){
     const over=Number(it.budget)>0&&Number(it.spent)>Number(it.budget);
     return `<tr>
       <td><input type="text" data-fk="variable:${it.id}:name" value="${esc(it.name||'')}" placeholder="Categoría" oninput="updateItem('variable','${it.id}','name',this.value,false)"></td>
-      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:budget" value="${it.budget===''?'':it.budget}" placeholder="0" oninput="updateItem('variable','${it.id}','budget',this.value,true)"></td>
-      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:spent" value="${it.spent===''?'':it.spent}" placeholder="0" style="${over?'color:#B6452C;font-weight:700':''}" oninput="updateItem('variable','${it.id}','spent',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:budget" value="${it.budget===''?'':it.budget}" placeholder="0" onchange="updateItem('variable','${it.id}','budget',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:spent" value="${it.spent===''?'':it.spent}" placeholder="0" style="${over?'color:#B6452C;font-weight:700':''}" onchange="updateItem('variable','${it.id}','spent',this.value,true)"></td>
       <td><button class="row-del" onclick="removeItem('variable','${it.id}')">✕</button></td>
     </tr>`;
   }).join(''):`<tr><td colspan="4"><div class="empty-state">Agregá categorías como comida, transporte, ocio…</div></td></tr>`;
@@ -1190,23 +1239,23 @@ function renderDeudas(t){
         ${isCuotas?`
         <div class="debt-meta-item">
           <label>Total de la deuda</label>
-          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:totalAmount" value="${d.totalAmount===''||d.totalAmount===undefined?'':d.totalAmount}" placeholder="0" oninput="updateItem('debts','${d.id}','totalAmount',this.value,true)">
+          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:totalAmount" value="${d.totalAmount===''||d.totalAmount===undefined?'':d.totalAmount}" placeholder="0" onchange="updateItem('debts','${d.id}','totalAmount',this.value,true)">
         </div>
         <div class="debt-meta-item">
           <label>Cuotas totales</label>
-          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:totalInstallments" value="${d.totalInstallments||''}" placeholder="Ej: 12" oninput="updateItem('debts','${d.id}','totalInstallments',this.value,true)">
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:totalInstallments" value="${d.totalInstallments||''}" placeholder="Ej: 12" onchange="updateItem('debts','${d.id}','totalInstallments',this.value,true)">
         </div>
         <div class="debt-meta-item">
           <label>Cuotas pagadas</label>
-          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:paidInstallments" value="${d.paidInstallments||0}" placeholder="0" oninput="updateItem('debts','${d.id}','paidInstallments',this.value,true)">
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:paidInstallments" value="${d.paidInstallments||0}" placeholder="0" onchange="updateItem('debts','${d.id}','paidInstallments',this.value,true)">
         </div>`:`
         <div class="debt-meta-item">
           <label>Monto mensual</label>
-          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:amount" value="${d.amount===''?'':d.amount}" placeholder="0" oninput="updateItem('debts','${d.id}','amount',this.value,true)">
+          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:amount" value="${d.amount===''?'':d.amount}" placeholder="0" onchange="updateItem('debts','${d.id}','amount',this.value,true)">
         </div>`}
         <div class="debt-meta-item">
           <label>Día de vencimiento</label>
-          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:dueDay" value="${d.dueDay||''}" placeholder="Ej: 10" oninput="updateItem('debts','${d.id}','dueDay',this.value,true)">
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:dueDay" value="${d.dueDay||''}" placeholder="Ej: 10" onchange="updateItem('debts','${d.id}','dueDay',this.value,true)">
         </div>
         <div class="debt-meta-item" style="justify-content:flex-end;align-items:flex-end">
           <label>¿Pagado este mes?</label>
@@ -1302,8 +1351,8 @@ function renderAhorro(t){
         </select>
       </td>
       <td><input type="text" data-fk="port:${pos.id}:ticker" value="${esc(pos.ticker||'')}" placeholder="Ej: AAPL, VOO, BTC" oninput="updateItem('portfolio','${pos.id}','ticker',this.value,false)"></td>
-      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:qty" value="${pos.qty||''}" placeholder="0" oninput="updateItem('portfolio','${pos.id}','qty',this.value,true)"></td>
-      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:avgPrice" value="${pos.avgPrice||''}" placeholder="0" oninput="updateItem('portfolio','${pos.id}','avgPrice',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:qty" value="${pos.qty||''}" placeholder="0" onchange="updateItem('portfolio','${pos.id}','qty',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:avgPrice" value="${pos.avgPrice||''}" placeholder="0" onchange="updateItem('portfolio','${pos.id}','avgPrice',this.value,true)"></td>
       <td>
         <select data-fk="port:${pos.id}:currency" onchange="updateItem('portfolio','${pos.id}','currency',this.value,false)">
           <option value="ARS" ${pos.currency!=='USD'?'selected':''}>ARS</option>
@@ -1318,7 +1367,7 @@ function renderAhorro(t){
   const invRows = invItems.length ? invItems.map(it=>`<tr>
     <td><input type="text" data-fk="invItems:${it.id}:name" value="${esc(it.name||'')}" placeholder="Ej: IoL, Binance…" oninput="updateItem('investItems','${it.id}','name',this.value,false)"></td>
     <td><input type="text" data-fk="invItems:${it.id}:platform" value="${esc(it.platform||'')}" placeholder="Plataforma" oninput="updateItem('investItems','${it.id}','platform',this.value,false)"></td>
-    <td class="num"><input type="text" inputmode="decimal" data-fk="invItems:${it.id}:amount" value="${it.amount||''}" placeholder="0" oninput="updateItem('investItems','${it.id}','amount',this.value,true)"></td>
+    <td class="num"><input type="text" inputmode="decimal" data-fk="invItems:${it.id}:amount" value="${it.amount||''}" placeholder="0" onchange="updateItem('investItems','${it.id}','amount',this.value,true)"></td>
     <td><button class="row-del" onclick="removeItem('investItems','${it.id}')">✕</button></td>
   </tr>`).join('') : `<tr><td colspan="4"><div class="empty-state" style="padding:12px">Agregá tus inversiones actuales abajo.</div></td></tr>`;
 
@@ -1352,8 +1401,8 @@ function renderAhorro(t){
   <div class="card">
     <div class="card-title">Aportes mensuales automáticos</div>
     <div class="field-row">
-      <div class="field"><label>% del ingreso a ahorro</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" oninput="updateSetting('savingsPercent',this.value)"></div>
-      <div class="field"><label>% del ingreso a inversión</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" oninput="updateSetting('investPercent',this.value)"></div>
+      <div class="field"><label>% del ingreso a ahorro</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" onchange="updateSetting('savingsPercent',this.value)"></div>
+      <div class="field"><label>% del ingreso a inversión</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" onchange="updateSetting('investPercent',this.value)"></div>
     </div>
     <div class="totals-line" style="border-top:none;margin-top:0;padding-top:0"><span>Ahorro mensual estimado</span><span class="mono">${fmt(t.savingsAmt)}</span></div>
     <div class="totals-line" style="border-top:none;padding-top:0"><span>Inversión mensual estimada</span><span class="mono">${fmt(t.investAmt)}</span></div>
@@ -1362,8 +1411,8 @@ function renderAhorro(t){
   <div class="card">
     <div class="card-title">Saldo de ahorro y cuentas / plataformas</div>
     <div class="field-row">
-      <div class="field"><label>Total ahorrado (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:savBal" value="${state.savingsBalance||''}" placeholder="0" oninput="updateWealth('savingsBalance',this.value)"></div>
-      <div class="field"><label>Total invertido global (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:invBal" value="${state.investBalance||''}" placeholder="0" oninput="updateWealth('investBalance',this.value)" ${invItems.length?'disabled style="opacity:.4;cursor:not-allowed"':''}></div>
+      <div class="field"><label>Total ahorrado (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:savBal" value="${state.savingsBalance||''}" placeholder="0" onchange="updateWealth('savingsBalance',this.value)"></div>
+      <div class="field"><label>Total invertido global (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:invBal" value="${state.investBalance||''}" placeholder="0" onchange="updateWealth('investBalance',this.value)" ${invItems.length?'disabled style="opacity:.4;cursor:not-allowed"':''}></div>
     </div>
     <table class="ledger">
       <thead><tr><th>Descripción / activo</th><th>Plataforma</th><th style="text-align:right">Monto actual</th><th></th></tr></thead>
@@ -1383,8 +1432,8 @@ function renderEmergencia(t){
   <p class="section-sub">Meta: N meses de gastos fijos disponibles para imprevistos.</p>
   <div class="card">
     <div class="field-row">
-      <div class="field"><label>Meses de gastos fijos como meta</label><input type="text" inputmode="numeric" data-fk="meta:emM" value="${state.emergency.targetMonths}" oninput="updateEmergency('targetMonths',this.value)"></div>
-      <div class="field"><label>Monto ahorrado actualmente</label><input type="text" inputmode="decimal" data-fk="meta:emC" value="${state.emergency.current}" oninput="updateEmergency('current',this.value)"></div>
+      <div class="field"><label>Meses de gastos fijos como meta</label><input type="text" inputmode="numeric" data-fk="meta:emM" value="${state.emergency.targetMonths}" onchange="updateEmergency('targetMonths',this.value)"></div>
+      <div class="field"><label>Monto ahorrado actualmente</label><input type="text" inputmode="decimal" data-fk="meta:emC" value="${state.emergency.current}" onchange="updateEmergency('current',this.value)"></div>
     </div>
     <div class="totals-line" style="border-top:none;margin-top:0;padding-top:0"><span>Meta (${state.emergency.targetMonths} meses)</span><span class="mono">${fmt(t.emergTarget)}</span></div>
     <div class="progress-track" style="margin-top:10px"><div class="progress-fill" style="width:${prog}%;background:${prog>=100?'#4F7A5E':prog>=60?'#C9A227':'#B6452C'}"></div></div>
@@ -1395,7 +1444,7 @@ function renderEmergencia(t){
 /* ===================== PROYECTOS CONECTADOS A CARTERA E INFLACIÓN ===================== */
 function monthsBetween(dt){
   if(!dt) return 0;
-  const t=new Date(dt), n=new Date();
+  const t=new Date(dt+'T00:00:00'), n=new Date();
   return Math.max(0, (t.getFullYear()-n.getFullYear())*12+(t.getMonth()-n.getMonth()));
 }
 
@@ -1429,22 +1478,23 @@ function renderProyecto(t){
           <button class="row-del" onclick="removeItem('projects','${pr.id}')">✕</button>
         </div>
       </div>
+      ${renderFiles(pr.id)}
       <div class="debt-meta">
         <div class="debt-meta-item">
           <label>Costo actual estimado</label>
-          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:target" value="${pr.target||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','target',this.value,true)">
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:target" value="${pr.target||''}" placeholder="0" onchange="updateProjectItem('${pr.id}','target',this.value,true)">
         </div>
         <div class="debt-meta-item">
           <label>Ahorrado directo</label>
-          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:current" value="${pr.current||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','current',this.value,true)">
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:current" value="${pr.current||''}" placeholder="0" onchange="updateProjectItem('${pr.id}','current',this.value,true)">
         </div>
         <div class="debt-meta-item">
           <label>Aporte mensual</label>
-          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:monthlyPlanned" value="${pr.monthlyPlanned||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','monthlyPlanned',this.value,true)">
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:monthlyPlanned" value="${pr.monthlyPlanned||''}" placeholder="0" onchange="updateProjectItem('${pr.id}','monthlyPlanned',this.value,true)">
         </div>
         <div class="debt-meta-item">
           <label>Fecha objetivo</label>
-          <input type="date" data-fk="proj:${pr.id}:targetDate" value="${pr.targetDate||''}" oninput="updateProjectItem('${pr.id}','targetDate',this.value,false)">
+          <input type="date" data-fk="proj:${pr.id}:targetDate" value="${pr.targetDate||''}" onchange="updateProjectItem('${pr.id}','targetDate',this.value,false)">
         </div>
         <div class="debt-meta-item" style="justify-content:flex-end;align-items:flex-end">
           <label>Vincular cartera</label>
@@ -1474,7 +1524,7 @@ function renderProyecto(t){
     <div class="field-row">
       <div class="field">
         <label>Inflación mensual proyectada (%)</label>
-        <input type="text" inputmode="decimal" data-fk="econ:inflProjectedMonthly" value="${state.econ.inflProjectedMonthly ?? ''}" placeholder="2.2" oninput="updateEcon('inflProjectedMonthly',this.value,true)">
+        <input type="text" inputmode="decimal" data-fk="econ:inflProjectedMonthly" value="${state.econ.inflProjectedMonthly ?? ''}" placeholder="2.2" onchange="updateEcon('inflProjectedMonthly',this.value,true)">
       </div>
       <div class="field">
         <label>Valor total cartera vinculable (ARS)</label>
@@ -1511,16 +1561,16 @@ function renderMercado(){
       </div>
     </div>
     <div class="field-row">
-      <div class="field"><label>Inflación mensual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflMonthly" value="${ec.inflMonthly}" oninput="updateEcon('inflMonthly',this.value,true)"></div>
-      <div class="field"><label>Inflación interanual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflYoY" value="${ec.inflYoY}" oninput="updateEcon('inflYoY',this.value,true)"></div>
-      <div class="field"><label>Dólar Oficial (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarOficial" value="${ec.dolarOficial}" oninput="updateEcon('dolarOficial',this.value,true)"></div>
-      <div class="field"><label>Dólar MEP (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarMep" value="${ec.dolarMep}" oninput="updateEcon('dolarMep',this.value,true)"></div>
-      <div class="field"><label>Dólar CCL (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarCcl" value="${ec.dolarCcl}" oninput="updateEcon('dolarCcl',this.value,true)"></div>
+      <div class="field"><label>Inflación mensual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflMonthly" value="${ec.inflMonthly}" onchange="updateEcon('inflMonthly',this.value,true)"></div>
+      <div class="field"><label>Inflación interanual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflYoY" value="${ec.inflYoY}" onchange="updateEcon('inflYoY',this.value,true)"></div>
+      <div class="field"><label>Dólar Oficial (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarOficial" value="${ec.dolarOficial}" onchange="updateEcon('dolarOficial',this.value,true)"></div>
+      <div class="field"><label>Dólar MEP (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarMep" value="${ec.dolarMep}" onchange="updateEcon('dolarMep',this.value,true)"></div>
+      <div class="field"><label>Dólar CCL (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarCcl" value="${ec.dolarCcl}" onchange="updateEcon('dolarCcl',this.value,true)"></div>
     </div>
     <div class="field-row">
-      <div class="field"><label>BTC (USD)</label><input type="text" inputmode="decimal" data-fk="econ:btcUsd" value="${ec.btcUsd}" oninput="updateEcon('btcUsd',this.value,true)"></div>
-      <div class="field"><label>ETH (USD)</label><input type="text" inputmode="decimal" data-fk="econ:ethUsd" value="${ec.ethUsd}" oninput="updateEcon('ethUsd',this.value,true)"></div>
-      <div class="field"><label>USDT (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:usdtArs" value="${ec.usdtArs}" oninput="updateEcon('usdtArs',this.value,true)"></div>
+      <div class="field"><label>BTC (USD)</label><input type="text" inputmode="decimal" data-fk="econ:btcUsd" value="${ec.btcUsd}" onchange="updateEcon('btcUsd',this.value,true)"></div>
+      <div class="field"><label>ETH (USD)</label><input type="text" inputmode="decimal" data-fk="econ:ethUsd" value="${ec.ethUsd}" onchange="updateEcon('ethUsd',this.value,true)"></div>
+      <div class="field"><label>USDT (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:usdtArs" value="${ec.usdtArs}" onchange="updateEcon('usdtArs',this.value,true)"></div>
     </div>
   </div>
 
@@ -1593,7 +1643,7 @@ function renderGraficos(t){
   const scenarioFields=scenarios.map((sc,i)=>`
     <div class="scenario-card">
       <label>${esc(sc.label)}</label>
-      <input type="text" inputmode="decimal" data-fk="sc:${i}" value="${sc.amount||''}" placeholder="${fmt(baseIncome)} (base)" oninput="updateScenario(${i},this.value)">
+      <input type="text" inputmode="decimal" data-fk="sc:${i}" value="${sc.amount||''}" placeholder="${fmt(baseIncome)} (base)" onchange="updateScenario(${i},this.value)">
     </div>`).join('');
 
   const projRows=proj.map(p=>{
@@ -1616,8 +1666,10 @@ function renderGraficos(t){
 }
 
 /* ===================== EXPORTAR / IMPORTAR ===================== */
-function exportData(){
-  const json = JSON.stringify(state, null, 2);
+async function exportData(){
+  const toUrl = b => new Promise(r=>{ const f=new FileReader(); f.onload=()=>r(f.result); f.readAsDataURL(b); });
+  const adj = await Promise.all(files.map(async f=>({...f, blob:await toUrl(f.blob)})));
+  const json = JSON.stringify({...state, history, files:adj});
   const blob = new Blob([json], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1636,7 +1688,7 @@ function importData(){
     const file = e.target.files[0];
     if(!file) return;
     const reader = new FileReader();
-    reader.onload = function(ev){
+    reader.onload = async function(ev){
       try{
         const parsed = JSON.parse(ev.target.result);
         if(!parsed || typeof parsed !== 'object'){
@@ -1644,7 +1696,14 @@ function importData(){
           return;
         }
         if(!confirm(`¿Importar los datos de "${file.name}"? Esto reemplazará los datos actuales en este dispositivo.`)) return;
-        state = normalizeLoadedState(parsed);
+        const {history:h, files:adj, ...data} = parsed;
+        state = normalizeLoadedState(data);
+        if(Array.isArray(h)){ history=h; saveHistory(); }
+        if(Array.isArray(adj)){
+          const list = await Promise.all(adj.map(async f=>({...f, blob:await (await fetch(f.blob)).blob()})));
+          await fileTx(st=>{ st.clear(); list.forEach(f=>st.put(f)); });
+          files = list;
+        }
         scheduleSave();
         render();
         alert('✅ Datos importados correctamente.');
@@ -1736,6 +1795,8 @@ function render(){
 (function(){
   loadState();
   render();
+  fileTx(st=>st.getAll()).then(r=>{ files=r||[]; render(); }).catch(()=>{});
+  window.addEventListener('pagehide',()=>{ if(saveStatusText==='Guardando…') localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); });
   triggerBrowserAlertsOnLoad();
   syncMarketData();
   fetchFinancialNews();
