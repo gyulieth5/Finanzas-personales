@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Presupuesto</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+:root{
+  --ink:#16213E;--ink-soft:#233059;--paper:#FAF6EF;--paper-dim:#F1ECE0;
+  --line:#D9CFC0;--gold:#C9A227;--gold-soft:#EAD79A;--sage:#4F7A5E;
+  --sage-soft:#DCE8DF;--rust:#B6452C;--rust-soft:#F3DCD3;--text:#211C14;
+  --text-dim:#6B6356;--radius:10px;
+  --c1:#7C8FC4;--c2:#B6452C;--c3:#4F7A5E;--c4:#C9A227;--c5:#9B6FB0;--c6:#E08C73;
+}
+*{box-sizing:border-box;}html,body{margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--ink);color:var(--text);-webkit-font-smoothing:antialiased;}
+.app{max-width:1040px;margin:0 auto;background:var(--paper);min-height:100vh;box-shadow:0 0 60px rgba(0,0,0,0.35);}
+.mono{font-family:'IBM Plex Mono',monospace;}
+button{font-family:inherit;cursor:pointer;}input,select{font-family:inherit;}
+.header{background:linear-gradient(180deg,var(--ink) 0%,var(--ink-soft) 100%);color:var(--paper);padding:24px 32px 20px;}
+.header-top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+.brand{font-family:'Fraunces',serif;font-weight:700;font-size:24px;}
+.brand small{display:block;font-family:'Inter',sans-serif;font-weight:500;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold-soft);margin-top:2px;}
+.month-input{background:transparent;border:none;border-bottom:1px solid rgba(250,246,239,0.35);color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:3px 2px;text-align:right;width:160px;}
+.month-input:focus{outline:none;border-bottom-color:var(--gold);}
+.save-status{font-size:10px;color:rgba(250,246,239,0.45);font-family:'IBM Plex Mono',monospace;}
+.alloc-bar{display:flex;width:100%;height:30px;border-radius:6px;overflow:hidden;background:rgba(250,246,239,0.08);border:1px solid rgba(250,246,239,0.12);margin-bottom:8px;}
+.alloc-seg{height:100%;min-width:2px;transition:width .35s ease;}
+.alloc-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:rgba(250,246,239,0.75);}
+.alloc-legend span{display:inline-flex;align-items:center;gap:5px;}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+.summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(250,246,239,0.15);border-radius:8px;overflow:hidden;margin-top:14px;}
+.summary-cell{background:rgba(250,246,239,0.05);padding:10px 16px;}
+.summary-cell .label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:rgba(250,246,239,0.6);}
+.summary-cell .value{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;margin-top:2px;}
+.summary-cell.neg .value{color:#E08C73;}.summary-cell.pos .value{color:var(--gold-soft);}
+.tabs{display:flex;overflow-x:auto;background:var(--paper-dim);border-bottom:1px solid var(--line);padding:0 12px;}
+.tab-btn{background:none;border:none;padding:13px 13px;font-size:12.5px;font-weight:600;color:var(--text-dim);white-space:nowrap;border-bottom:2px solid transparent;}
+.tab-btn:hover{color:var(--ink);}.tab-btn.active{color:var(--ink);border-bottom-color:var(--gold);}
+.content{padding:24px 28px 70px;}
+h2.section-title{font-family:'Fraunces',serif;font-size:19px;font-weight:600;margin:0 0 4px;}
+.section-sub{font-size:12.5px;color:var(--text-dim);margin:0 0 16px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
+.card-title{font-weight:700;font-size:13.5px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+table.ledger{width:100%;border-collapse:collapse;font-size:13px;}
+table.ledger th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-dim);font-weight:600;padding:5px 7px;border-bottom:1px solid var(--line);}
+table.ledger td{padding:6px 7px;border-bottom:1px solid var(--paper-dim);vertical-align:middle;}
+table.ledger tr:last-child td{border-bottom:none;}
+table.ledger input[type=text],table.ledger input[type=number],table.ledger select{width:100%;border:1px solid transparent;background:transparent;padding:4px 5px;border-radius:5px;font-size:13px;}
+table.ledger input[type=text]:hover,table.ledger input[type=number]:hover{background:var(--paper-dim);}
+table.ledger input:focus,table.ledger select:focus{outline:none;border-color:var(--gold);background:#fff;}
+td.num{font-family:'IBM Plex Mono',monospace;text-align:right;}
+.row-del{background:none;border:none;color:var(--text-dim);font-size:14px;width:24px;height:24px;border-radius:50%;}
+.row-del:hover{background:var(--rust-soft);color:var(--rust);}
+.add-row-btn{margin-top:8px;background:var(--paper-dim);border:1px dashed var(--line);color:var(--ink);padding:7px 13px;border-radius:7px;font-size:12px;font-weight:600;}
+.add-row-btn:hover{background:var(--gold-soft);border-color:var(--gold);}
+.btn-sm{background:var(--paper-dim);border:1px solid var(--line);color:var(--ink);padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:600;}
+.btn-sm:hover{background:var(--gold-soft);border-color:var(--gold);}
+.btn-gold{background:var(--gold);border:none;color:var(--ink);padding:6px 12px;border-radius:6px;font-size:11.5px;font-weight:700;}
+.totals-line{display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700;}
+.field-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;}
+.field label{font-size:10.5px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.4px;}
+.field input,.field select{border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;background:#fff;}
+.field input:focus,.field select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,0.15);}
+.progress-track{width:100%;height:14px;background:var(--paper-dim);border-radius:7px;overflow:hidden;border:1px solid var(--line);}
+.progress-fill{height:100%;background:var(--sage);transition:width .35s ease;}
+.progress-label{display:flex;justify-content:space-between;font-size:11.5px;margin-top:5px;color:var(--text-dim);}
+.tip{display:flex;gap:10px;padding:11px 13px;border-radius:8px;margin-bottom:9px;font-size:12.5px;line-height:1.5;border:1px solid var(--line);}
+.tip.alert{background:var(--rust-soft);border-color:#E0AC9B;}
+.tip.warn{background:#FBF1DC;border-color:var(--gold-soft);}
+.tip.success{background:var(--sage-soft);border-color:#B7CFBD;}
+.tip.tip{background:var(--paper-dim);border-color:var(--line);}
+.tip b{font-weight:700;}
+.empty-state{text-align:center;padding:26px 10px;color:var(--text-dim);font-size:12.5px;}
+.chart-wrap{width:100%;overflow-x:auto;}
+svg.chart{display:block;width:100%;max-width:100%;}
+.chart-legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;font-size:12px;}
+.chart-legend span{display:flex;align-items:center;gap:6px;}
+.debt-card{border:1px solid var(--line);border-radius:9px;padding:14px 16px;margin-bottom:12px;background:#fff;}
+.debt-card.done{opacity:.55;}
+.debt-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.debt-card-name input{font-weight:700;font-size:14px;border:none;background:transparent;width:100%;padding:2px 0;}
+.debt-card-name input:focus{outline:none;border-bottom:1px solid var(--gold);}
+.debt-meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:10px;}
+.debt-meta-item{display:flex;flex-direction:column;gap:3px;}
+.debt-meta-item label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);font-weight:600;}
+.debt-meta-item input,.debt-meta-item select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px;background:var(--paper-dim);}
+.debt-meta-item input:focus,.debt-meta-item select:focus{outline:none;border-color:var(--gold);background:#fff;}
+.finish-badge{display:inline-block;background:var(--sage-soft);color:var(--sage);border:1px solid #B7CFBD;border-radius:20px;font-size:11px;font-weight:700;padding:2px 10px;margin-top:5px;}
+.finish-badge.done{background:#E8F5E9;color:#2E7D32;}
+.finish-badge.late{background:var(--rust-soft);color:var(--rust);}
+.scenario-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;}
+.scenario-card{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:var(--paper-dim);}
+.scenario-card label{display:block;font-size:10.5px;font-weight:700;color:var(--text-dim);text-transform:uppercase;margin-bottom:5px;}
+.scenario-card input{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;background:#fff;}
+.scenario-card input:focus{outline:none;border-color:var(--gold);}
+.mkt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-bottom:12px;}
+.mkt-box{background:var(--paper-dim);border:1px solid var(--line);border-radius:8px;padding:10px 12px;}
+.mkt-box .k{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-dim);font-weight:600;}
+.mkt-box .v{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;margin-top:3px;}
+.pill-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.pill-btn{border:1px solid var(--line);background:var(--paper-dim);color:var(--text);padding:5px 11px;border-radius:20px;font-size:11.5px;font-weight:600;}
+.pill-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+.news-item{padding:10px 0;border-bottom:1px solid var(--paper-dim);}
+.news-item:last-child{border-bottom:none;}
+.news-item a{color:var(--ink);font-weight:600;text-decoration:none;font-size:13px;}
+.news-item a:hover{text-decoration:underline;}
+.news-meta{font-size:11px;color:var(--text-dim);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;}
+.alert-banner{border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;border:1px solid #E0AC9B;background:var(--rust-soft);}
+.alert-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;}
+.alert-col{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;}
+@media(max-width:680px){
+  .header{padding:18px 14px 16px;}.content{padding:16px 14px 64px;}
+  .summary-row,.alert-cols{grid-template-columns:1fr;}.field-row{flex-direction:column;}
+  table.ledger{font-size:12px;}.debt-meta{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+<div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;background:var(--ink);color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:13px">Cargando tu presupuesto…</div></div>
+<script>
+/* ===================== STORAGE KEYS ===================== */
+const STORAGE_KEY = 'budget-v2';
+const HISTORY_KEY = 'budget-history-v1';
+
+let history = [];
+let newsFilter = 'Todas';
+let gcalPanelOpen = false;
+let gcalToken = null;
+let marketStatus = {
+  lastSync: '',
+  note: 'Respaldo local editable activo',
+  quotes: {} // ticker -> live price
+};
+let newsItems = [];
+
+function loadHistory(){
+  try{
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if(raw) history = JSON.parse(raw);
+  }catch(e){ history=[]; }
+}
+function saveHistory(){
+  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }catch(e){}
+}
+
+/* ===================== STATE ===================== */
+function defaultState(){
+  const now = new Date();
+  const ml = now.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  return {
+    month: ml.charAt(0).toUpperCase()+ml.slice(1),
+    income:[],fixed:[],variable:[],debts:[],
+    savingsPercent:10,investPercent:10,
+    savingsBalance:0,
+    investBalance:0,
+    investItems:[],
+    portfolio:[], // {id, assetClass, ticker, qty, avgPrice, currency}
+    emergency:{targetMonths:3,current:0},
+    projects:[], // {id, name, target, current, targetDate, monthlyPlanned, usePortfolio}
+    scenarios:[
+      {label:'Trimestre 1 (Ene–Mar)',amount:0},
+      {label:'Trimestre 2 (Abr–Jun)',amount:0},
+      {label:'Trimestre 3 (Jul–Sep)',amount:0},
+      {label:'Trimestre 4 (Oct–Dic)',amount:0}
+    ],
+    econ:{
+      inflMonthly: 2.5,
+      inflYoY: 32.0,
+      inflProjectedMonthly: 2.2,
+      dolarOficial: 1050,
+      dolarMep: 1160,
+      dolarCcl: 1185,
+      btcUsd: 95000,
+      ethUsd: 3300,
+      usdtArs: 1170,
+      equityApiProvider: 'finnhub',
+      equityApiKey: ''
+    },
+    gcal:{
+      clientId: ''
+    }
+  };
+}
+
+let state = defaultState();
+let activeTab = 'resumen';
+let saveTimer = null;
+let saveStatusText = '';
+
+function uid(){ return 'i'+Math.random().toString(36).slice(2,10); }
+
+/* ===================== STORAGE ===================== */
+function normalizeLoadedState(p){
+  const merged = Object.assign(defaultState(), p || {});
+  ['income','fixed','variable','debts','investItems','portfolio'].forEach(k=>{
+    merged[k] = Array.isArray(p && p[k]) ? p[k] : [];
+  });
+  merged.savingsBalance = Number(p && p.savingsBalance)||0;
+  merged.investBalance  = Number(p && p.investBalance)||0;
+  merged.emergency = Object.assign({targetMonths:3,current:0}, (p && p.emergency)||{});
+  merged.econ = Object.assign(defaultState().econ, (p && p.econ)||{});
+  merged.gcal = Object.assign({clientId:''}, (p && p.gcal)||{});
+  if(p && Array.isArray(p.projects)){
+    merged.projects = p.projects;
+  } else if(p && p.project && p.project.name){
+    merged.projects = [Object.assign({id:uid()}, p.project)];
+  } else {
+    merged.projects = [];
+  }
+  merged.scenarios = (p && Array.isArray(p.scenarios) && p.scenarios.length) ? p.scenarios : defaultState().scenarios;
+  return merged;
+}
+
+function loadState(){
+  loadHistory();
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return;
+    state = normalizeLoadedState(JSON.parse(raw));
+  }catch(e){}
+}
+function scheduleSave(){
+  saveStatusText='Guardando…'; renderSaveStatus();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); saveStatusText='Guardado ✓'; }
+    catch(e){ saveStatusText='Sin guardar (descargá el archivo)'; }
+    renderSaveStatus();
+  },500);
+}
+function renderSaveStatus(){ const el=document.getElementById('sv'); if(el) el.textContent=saveStatusText; }
+function resetAll(){
+  if(!confirm('¿Borrar todos los datos incluido el historial? Esta acción no se puede deshacer.')) return;
+  try{ localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(HISTORY_KEY); }catch(e){}
+  state=defaultState(); history=[]; activeTab='resumen'; render();
+}
+
+/* ===================== HELPERS ===================== */
+function sum(arr,f){ return (arr||[]).reduce((a,b)=>a+(Number(b[f])||0),0); }
+function fmt(n){ return '$'+(Number(n)||0).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function fmtUsd(n){ return 'US$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}); }
+function pct(n){ return Math.round(Number(n)||0)+'%'; }
+function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function parseNum(raw){
+  if(raw===''||raw==null) return '';
+  const s=String(raw).trim(); if(!s) return '';
+  const ld=s.lastIndexOf('.'), lc=s.lastIndexOf(',');
+  let n;
+  if(ld>lc) n=parseFloat(s.replace(/,/g,''));
+  else if(lc>ld) n=parseFloat(s.replace(/\./g,'').replace(',','.'));
+  else n=parseFloat(s);
+  return isNaN(n)?'':n;
+}
+
+function captureFocus(){
+  const el=document.activeElement;
+  if(!el||!el.dataset||!el.dataset.fk) return null;
+  let s=null,e=null;
+  try{s=el.selectionStart;e=el.selectionEnd;}catch(x){}
+  return {fk:el.dataset.fk,s,e};
+}
+function restoreFocus(info){
+  if(!info) return;
+  const el=document.querySelector('[data-fk="'+info.fk+'"]');
+  if(!el) return;
+  el.focus();
+  if(info.s!=null && el.setSelectionRange) try{el.setSelectionRange(info.s,info.e);}catch(x){}
+}
+
+/* ===================== PORTFOLIO & MARKET HELPERS ===================== */
+function positionPrice(pos){
+  const tk = (pos.ticker||'').trim().toUpperCase();
+  if(marketStatus.quotes[tk] && Number(marketStatus.quotes[tk])>0){
+    return Number(marketStatus.quotes[tk]);
+  }
+  return Number(pos.avgPrice)||0;
+}
+function positionValueArs(pos){
+  const qty = Number(pos.qty)||0;
+  const px = positionPrice(pos);
+  const raw = qty * px;
+  const mep = Number(state.econ.dolarMep)||Number(state.econ.dolarOficial)||1;
+  return pos.currency === 'USD' ? raw * mep : raw;
+}
+function positionCostArs(pos){
+  const qty = Number(pos.qty)||0;
+  const avg = Number(pos.avgPrice)||0;
+  const raw = qty * avg;
+  const mep = Number(state.econ.dolarMep)||Number(state.econ.dolarOficial)||1;
+  return pos.currency === 'USD' ? raw * mep : raw;
+}
+function computePortfolioSummary(){
+  const list = state.portfolio||[];
+  const totalValueArs = list.reduce((a,p)=>a+positionValueArs(p),0);
+  const totalCostArs  = list.reduce((a,p)=>a+positionCostArs(p),0);
+  const pnlArs = totalValueArs - totalCostArs;
+  const pnlPct = totalCostArs > 0 ? (pnlArs / totalCostArs)*100 : 0;
+  return {totalValueArs, totalCostArs, pnlArs, pnlPct};
+}
+
+async function syncMarketData(){
+  marketStatus.note = 'Actualizando cotizaciones…';
+  render();
+  const updates = {};
+  let okCount = 0;
+
+  // 1. Dólares (DolarAPI / ArgentinaDatos)
+  try{
+    const res = await fetch('https://dolarapi.com/v1/dolares');
+    if(res.ok){
+      const arr = await res.json();
+      const byCasa = {};
+      (arr||[]).forEach(x=>{ if(x && x.casa) byCasa[x.casa]=x; });
+      if(byCasa.oficial && (byCasa.oficial.venta||byCasa.oficial.compra)){
+        updates.dolarOficial = Number(byCasa.oficial.venta||byCasa.oficial.compra);
+        okCount++;
+      }
+      if(byCasa.bolsa && (byCasa.bolsa.venta||byCasa.bolsa.compra)){
+        updates.dolarMep = Number(byCasa.bolsa.venta||byCasa.bolsa.compra);
+        okCount++;
+      }
+      if(byCasa.contadoconliqui && (byCasa.contadoconliqui.venta||byCasa.contadoconliqui.compra)){
+        updates.dolarCcl = Number(byCasa.contadoconliqui.venta||byCasa.contadoconliqui.compra);
+        okCount++;
+      }
+    }
+  }catch(e){}
+
+  // 2. Inflación mensual / interanual (ArgentinaDatos)
+  try{
+    const rM = await fetch('https://api.argentinadatos.com/v1/finanzas/indices/inflacionMensual');
+    if(rM.ok){
+      const dM = await rM.json();
+      if(Array.isArray(dM) && dM.length){
+        const last = dM[dM.length-1];
+        if(typeof last.valor === 'number'){ updates.inflMonthly = last.valor; okCount++; }
+      }
+    }
+    const rI = await fetch('https://api.argentinadatos.com/v1/finanzas/indices/inflacionInteranual');
+    if(rI.ok){
+      const dI = await rI.json();
+      if(Array.isArray(dI) && dI.length){
+        const last = dI[dI.length-1];
+        if(typeof last.valor === 'number'){ updates.inflYoY = last.valor; okCount++; }
+      }
+    }
+  }catch(e){}
+
+  // 3. Cripto (CoinGecko)
+  try{
+    const rC = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd,ars');
+    if(rC.ok){
+      const dC = await rC.json();
+      if(dC.bitcoin && dC.bitcoin.usd){ updates.btcUsd = Number(dC.bitcoin.usd); marketStatus.quotes.BTC = updates.btcUsd; okCount++; }
+      if(dC.ethereum && dC.ethereum.usd){ updates.ethUsd = Number(dC.ethereum.usd); marketStatus.quotes.ETH = updates.ethUsd; okCount++; }
+      if(dC.tether && dC.tether.ars){ updates.usdtArs = Number(dC.tether.ars); marketStatus.quotes.USDT = updates.usdtArs; okCount++; }
+    }
+  }catch(e){}
+
+  // 4. Acciones / ETFs opcionales (Finnhub / Alpha Vantage)
+  const apiKey = (state.econ.equityApiKey||'').trim();
+  const equityPos = (state.portfolio||[]).filter(p=>p.assetClass==='Acciones'||p.assetClass==='ETFs'||p.assetClass==='CEDEARs');
+  if(apiKey && equityPos.length){
+    for(const pos of equityPos.slice(0,6)){
+      const tk = (pos.ticker||'').trim().toUpperCase();
+      if(!tk) continue;
+      try{
+        if(state.econ.equityApiProvider === 'alphavantage'){
+          const rA = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(tk)}&apikey=${encodeURIComponent(apiKey)}`);
+          if(rA.ok){
+            const jA = await rA.json();
+            const px = Number(jA['Global Quote'] && jA['Global Quote']['05. price']);
+            if(px>0){ marketStatus.quotes[tk] = px; okCount++; }
+          }
+        } else {
+          const rF = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(tk)}&token=${encodeURIComponent(apiKey)}`);
+          if(rF.ok){
+            const jF = await rF.json();
+            if(Number(jF.c)>0){ marketStatus.quotes[tk] = Number(jF.c); okCount++; }
+          }
+        }
+      }catch(e){}
+    }
+  }
+
+  state.econ = Object.assign({}, state.econ, updates);
+  marketStatus.lastSync = new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  marketStatus.note = okCount>0 ? `Actualizado (${okCount} fuentes/cotizaciones)` : 'Sin conexión externa; se mantienen valores locales/editables';
+  scheduleSave();
+  render();
+}
+
+function classifyNewsCategory(title, source){
+  const txt = `${title} ${source}`.toLowerCase();
+  if(/inflaci[oó]n|ipc|precios|canasta|tasas/.test(txt)) return 'Inflación';
+  if(/btc|bitcoin|eth|ethereum|cripto|crypto|usdt|binance/.test(txt)) return 'Cripto';
+  if(/wall street|s&p|nasdaq|etf|fed|acciones|nyse|treasury/.test(txt)) return 'Wall Street/ETFs';
+  return 'Mercado Local';
+}
+
+async function fetchFinancialNews(){
+  const feeds = [
+    {url:'https://www.ambito.com/rss/economia.xml', fallbackCat:'Inflación'},
+    {url:'https://www.ambito.com/rss/finanzas.xml', fallbackCat:'Mercado Local'},
+    {url:'https://feeds.marketwatch.com/marketwatch/topstories/', fallbackCat:'Wall Street/ETFs'},
+    {url:'https://cointelegraph.com/rss', fallbackCat:'Cripto'}
+  ];
+  const collected = [];
+  for(const f of feeds){
+    try{
+      const r = await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(f.url));
+      if(r.ok){
+        const j = await r.json();
+        (j.items||[]).slice(0,4).forEach(it=>{
+          collected.push({
+            title: it.title || 'Titular financiero',
+            link: it.link || '#',
+            source: (j.feed && j.feed.title) || f.fallbackCat,
+            pubDate: it.pubDate || '',
+            category: classifyNewsCategory(it.title||'', (j.feed&&j.feed.title)||f.fallbackCat) || f.fallbackCat
+          });
+        });
+      }
+    }catch(e){}
+  }
+  if(collected.length){
+    newsItems = collected.slice(0,16);
+    render();
+  }
+}
+
+/* ===================== DEBT & ALERT HELPERS ===================== */
+function debtMonthlyAmount(d){
+  if(d.type==='cuotas'){
+    const n=Number(d.totalInstallments)||0;
+    return n>0?(Number(d.totalAmount)||0)/n:0;
+  }
+  return Number(d.amount)||0;
+}
+function debtRemainingInstallments(d){
+  if(d.type!=='cuotas') return null;
+  return Math.max(0,(Number(d.totalInstallments)||0)-(Number(d.paidInstallments)||0));
+}
+function debtFinishDate(d){
+  if(d.type!=='cuotas') return null;
+  const rem = debtRemainingInstallments(d);
+  if(!rem) return null;
+  const now=new Date();
+  const day=Number(d.dueDay)||1;
+  let extra = day <= now.getDate() ? 1 : 0;
+  const totalMonths = now.getMonth() + extra + (rem-1);
+  const yr = now.getFullYear() + Math.floor(totalMonths/12);
+  const mo = totalMonths % 12;
+  return new Date(yr, mo, day);
+}
+function debtFinishLabel(d){
+  const dt=debtFinishDate(d);
+  if(!dt) return null;
+  return dt.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+}
+
+function getDueAlerts(){
+  const now = new Date();
+  const todayDay = now.getDate();
+  const overdue = [];
+  const today = [];
+  const upcoming = [];
+
+  (state.debts||[]).forEach(d=>{
+    const dueDay = Number(d.dueDay)||0;
+    const isCuotas = d.type==='cuotas';
+    const rem = isCuotas ? debtRemainingInstallments(d) : null;
+    const isFinished = isCuotas && rem === 0;
+    if(!dueDay || d.paid || isFinished) return;
+
+    const amt = debtMonthlyAmount(d);
+    const item = {id:d.id, name:d.name||'Pago sin nombre', dueDay, amount:amt, type:d.type, rem};
+
+    if(dueDay < todayDay) overdue.push(item);
+    else if(dueDay === todayDay) today.push(item);
+    else if(dueDay <= todayDay + 5) upcoming.push(item);
+  });
+
+  const sumList = arr => arr.reduce((a,x)=>a+(Number(x.amount)||0),0);
+  return {
+    overdue, today, upcoming,
+    overdueTotal: sumList(overdue),
+    todayTotal: sumList(today),
+    upcomingTotal: sumList(upcoming),
+    grandTotal: sumList(overdue) + sumList(today) + sumList(upcoming)
+  };
+}
+
+function requestBrowserNotifications(){
+  if(!('Notification' in window)){
+    alert('Este navegador no soporta notificaciones de escritorio.');
+    return;
+  }
+  Notification.requestPermission().then(perm=>{
+    if(perm === 'granted'){
+      const al = getDueAlerts();
+      const msg = al.grandTotal > 0
+        ? `Tenés ${al.overdue.length + al.today.length + al.upcoming.length} vencimientos pendientes por ${fmt(al.grandTotal)}.`
+        : 'Notificaciones activadas. Te avisaremos cuando haya vencimientos próximos.';
+      new Notification('Mi Presupuesto — Vencimientos', {body: msg});
+    } else {
+      alert('Permiso de notificaciones: ' + perm);
+    }
+    render();
+  });
+}
+
+function triggerBrowserAlertsOnLoad(){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  const al = getDueAlerts();
+  const urgentCount = al.overdue.length + al.today.length + al.upcoming.length;
+  if(urgentCount > 0){
+    try{
+      new Notification('Mi Presupuesto — Alertas de pago', {
+        body: `Vencidos: ${al.overdue.length} · Hoy: ${al.today.length} · Próximos 5 días: ${al.upcoming.length} (Total: ${fmt(al.grandTotal)})`
+      });
+    }catch(e){}
+  }
+}
+
+/* ===================== .ICS EXPORT & GOOGLE CALENDAR ===================== */
+function pad2(n){ return String(n).padStart(2,'0'); }
+function formatIcsDate(dt){
+  return `${dt.getFullYear()}${pad2(dt.getMonth()+1)}${pad2(dt.getDate())}`;
+}
+
+function collectUpcomingScheduleEvents(){
+  const now = new Date();
+  const events = [];
+
+  (state.debts||[]).forEach(d=>{
+    const dueDay = clamp(Number(d.dueDay)||1, 1, 28);
+    const amt = debtMonthlyAmount(d);
+    if(amt <= 0) return;
+
+    const isCuotas = d.type === 'cuotas';
+    const rem = isCuotas ? Math.max(0, (Number(d.totalInstallments)||0) - (Number(d.paidInstallments)||0)) : 6;
+    if(isCuotas && rem <= 0) return;
+    if(!isCuotas && d.paid) return;
+
+    const monthsCount = isCuotas ? Math.min(rem, 24) : 6;
+    let offset = dueDay < now.getDate() ? 1 : 0;
+
+    for(let i=0; i<monthsCount; i++){
+      const absM = now.getMonth() + offset + i;
+      const yr = now.getFullYear() + Math.floor(absM/12);
+      const mo = absM % 12;
+      const evDate = new Date(yr, mo, dueDay);
+      const cuotaNum = isCuotas ? (Number(d.paidInstallments)||0) + i + 1 : null;
+      const title = isCuotas
+        ? `Vencimiento: ${d.name||'Deuda'} (Cuota ${cuotaNum}/${d.totalInstallments})`
+        : `Vencimiento: ${d.name||'Pago'}`;
+      events.push({
+        uid: `${d.id}-${yr}-${mo+1}@mipresupuesto.local`,
+        title,
+        amount: amt,
+        date: evDate,
+        description: `Monto: ${fmt(amt)} | Recordatorio automático desde Mi Presupuesto`
+      });
+    }
+  });
+  return events;
+}
+
+function exportCalendarIcs(){
+  const events = collectUpcomingScheduleEvents();
+  if(!events.length){
+    alert('No hay cuotas o vencimientos pendientes con día asignado para exportar.');
+    return;
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Mi Presupuesto//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH'
+  ];
+
+  events.forEach(ev=>{
+    const startStr = formatIcsDate(ev.date);
+    const endDt = new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate()+1);
+    const endStr = formatIcsDate(endDt);
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${ev.uid}`);
+    lines.push(`DTSTAMP:${stamp}`);
+    lines.push(`DTSTART;VALUE=DATE:${startStr}`);
+    lines.push(`DTEND;VALUE=DATE:${endStr}`);
+    lines.push(`SUMMARY:${ev.title.replace(/[,;\\]/g,' ')} (${fmt(ev.amount)})`);
+    lines.push(`DESCRIPTION:${ev.description.replace(/[,;\\]/g,' ')}`);
+    lines.push('BEGIN:VALARM');
+    lines.push('ACTION:DISPLAY');
+    lines.push(`DESCRIPTION:Recordatorio 24h antes: ${ev.title.replace(/[,;\\]/g,' ')}`);
+    lines.push('TRIGGER:-P1D');
+    lines.push('END:VALARM');
+    lines.push('END:VEVENT');
+  });
+
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], {type:'text/calendar;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'vencimientos-presupuesto.ics';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function ensureGoogleIdentityScript(){
+  return new Promise((resolve, reject)=>{
+    if(window.google && window.google.accounts && window.google.accounts.oauth2){
+      resolve();
+      return;
+    }
+    const existing = document.getElementById('gis-script');
+    if(existing){
+      existing.addEventListener('load', ()=>resolve());
+      existing.addEventListener('error', ()=>reject(new Error('No se pudo cargar Google Identity Services')));
+      return;
+    }
+    const s = document.createElement('script');
+    s.id = 'gis-script';
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.defer = true;
+    s.onload = ()=>resolve();
+    s.onerror = ()=>reject(new Error('No se pudo cargar Google Identity Services'));
+    document.head.appendChild(s);
+  });
+}
+
+async function syncToGoogleCalendar(){
+  const clientId = (state.gcal.clientId||'').trim();
+  if(!clientId){
+    alert('Ingresá primero tu Client ID de Google OAuth en la configuración colapsable.');
+    return;
+  }
+  const events = collectUpcomingScheduleEvents();
+  if(!events.length){
+    alert('No hay vencimientos pendientes para enviar a Google Calendar.');
+    return;
+  }
+
+  try{
+    await ensureGoogleIdentityScript();
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/calendar.events',
+      callback: async (resp)=>{
+        if(resp.error){
+          alert('Error de autenticación en Google: ' + resp.error);
+          return;
+        }
+        gcalToken = resp.access_token;
+        let created = 0;
+        for(const ev of events.slice(0,25)){
+          const startDate = `${ev.date.getFullYear()}-${pad2(ev.date.getMonth()+1)}-${pad2(ev.date.getDate())}`;
+          const nextD = new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate()+1);
+          const endDate = `${nextD.getFullYear()}-${pad2(nextD.getMonth()+1)}-${pad2(nextD.getDate())}`;
+          const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events',{
+            method:'POST',
+            headers:{
+              'Authorization': 'Bearer ' + gcalToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              summary: `${ev.title} (${fmt(ev.amount)})`,
+              description: ev.description,
+              start: {date: startDate},
+              end: {date: endDate},
+              reminders: {
+                useDefault: false,
+                overrides: [{method: 'popup', minutes: 1440}]
+              }
+            })
+          });
+          if(r.ok) created++;
+        }
+        alert(`✅ Se enviaron ${created} vencimientos a tu Google Calendar principal.`);
+      }
+    });
+    tokenClient.requestAccessToken({prompt: gcalToken ? '' : 'consent'});
+  }catch(e){
+    alert('No se pudo conectar con Google Calendar API: ' + e.message);
+  }
+}
+
+/* ===================== COMPUTE TOTALS ===================== */
+function computeTotals(){
+  const totalIncome = sum(state.income,'amount');
+  const totalFixed = sum(state.fixed,'amount');
+  const totalDebts = (state.debts||[]).reduce((acc,d)=>{
+    if(d.type==='cuotas'){
+      const rem=debtRemainingInstallments(d);
+      return acc+(rem>0?debtMonthlyAmount(d):0);
+    }
+    return acc+(Number(d.amount)||0);
+  },0);
+  const totalVarBudget = sum(state.variable,'budget');
+  const totalVarSpent = sum(state.variable,'spent');
+  const savingsAmt = totalIncome*(Number(state.savingsPercent)||0)/100;
+  const investAmt  = totalIncome*(Number(state.investPercent)||0)/100;
+  const projMonthly = (state.projects||[]).reduce((a,p)=>a+(Number(p.monthlyPlanned)||0),0);
+  const totalCommitted = totalFixed+totalDebts+savingsAmt+investAmt+projMonthly;
+  const available = totalIncome-totalCommitted;
+  const realRemaining = available-totalVarSpent;
+  const emergTarget = (Number(state.emergency.targetMonths)||0)*totalFixed;
+  const portfolioSummary = computePortfolioSummary();
+  return {totalIncome,totalFixed,totalDebts,totalVarBudget,totalVarSpent,
+    savingsAmt,investAmt,projMonthly,totalCommitted,available,realRemaining,emergTarget,portfolioSummary};
+}
+
+/* ===================== PROJECTION (18 months) ===================== */
+function computeProjection(){
+  const months=[];
+  const now=new Date();
+  const baseIncome = sum(state.income,'amount');
+  const scenarios = state.scenarios||defaultState().scenarios;
+
+  function scenarioIncome(absMonth){
+    const mo = absMonth%12;
+    const qi = Math.floor(mo/3);
+    const sc = scenarios[qi];
+    const scAmt = Number((sc||{}).amount)||0;
+    return scAmt>0?scAmt:baseIncome;
+  }
+
+  for(let i=0;i<18;i++){
+    const absMonth = now.getMonth()+i;
+    const yr = now.getFullYear()+Math.floor(absMonth/12);
+    const mo = absMonth%12;
+    const label = new Date(yr,mo,1).toLocaleDateString('es-AR',{month:'short',year:'numeric'});
+    const income = scenarioIncome(absMonth);
+
+    const activeDebts = (state.debts||[]).reduce((acc,d)=>{
+      if(d.type==='cuotas'){
+        const rem = Math.max(0,(Number(d.totalInstallments)||0)-(Number(d.paidInstallments)||0));
+        if(rem > i) return acc+debtMonthlyAmount(d);
+        return acc;
+      }
+      return acc+(Number(d.amount)||0);
+    },0);
+
+    const fixed = sum(state.fixed,'amount');
+    const savings = income*(Number(state.savingsPercent)||0)/100;
+    const invest  = income*(Number(state.investPercent)||0)/100;
+    const proj    = (state.projects||[]).reduce((a,p)=>a+(Number(p.monthlyPlanned)||0),0);
+    const committed = fixed+activeDebts+savings+invest+proj;
+    const free = income-committed;
+    months.push({label,income,committed,activeDebts,free,mo,yr});
+  }
+  return months;
+}
+
+/* ===================== MUTATORS ===================== */
+function addItem(list,base){ state[list].push(Object.assign({id:uid()},base)); scheduleSave();render(); }
+function removeItem(list,id){ state[list]=state[list].filter(i=>i.id!==id); scheduleSave();render(); }
+function updateItem(list,id,field,val,isNum){
+  const it=state[list].find(i=>i.id===id); if(!it) return;
+  it[field]=isNum?parseNum(val):val; scheduleSave();render();
+}
+function updateMonth(v){ state.month=v; scheduleSave(); }
+function updateSetting(f,v){ state[f]=parseNum(v)||0; scheduleSave();render(); }
+function updateEmergency(f,v){ state.emergency[f]=parseNum(v)||0; scheduleSave();render(); }
+function updateWealth(f,v){ state[f]=parseNum(v)||0; scheduleSave();render(); }
+function updateEcon(f,v,isNum){ state.econ[f]=isNum?(parseNum(v)||0):v; scheduleSave();render(); }
+function updateGcal(f,v){ state.gcal[f]=v; scheduleSave(); }
+function updateScenario(i,v){ state.scenarios[i].amount=parseNum(v)||0; scheduleSave();render(); }
+function updateProjectItem(id,f,v,isNum){
+  const p=(state.projects||[]).find(p=>p.id===id); if(!p) return;
+  p[f]=isNum?(parseNum(v)||0):v; scheduleSave();render();
+}
+function switchTab(t){
+  activeTab=t;
+  render();
+  if(t==='mercado' && !newsItems.length){ fetchFinancialNews(); }
+}
+
+/* ===================== CLOSE MONTH ===================== */
+function closeMonth(){
+  const t = computeTotals();
+  const confirm1 = confirm(`¿Cerrar el mes de ${state.month} y empezar uno nuevo?\n\nSe guardará en el historial:\n• Ingresos: ${fmt(t.totalIncome)}\n• Gastos fijos: ${fmt(t.totalFixed)}\n• Variables gastado: ${fmt(t.totalVarSpent)}\n• Disponible: ${fmt(t.realRemaining)}\n\nLos gastos fijos, deudas, proyectos, cartera, ahorro e inversión se mantienen para el mes nuevo.`);
+  if(!confirm1) return;
+
+  const snapshot = {
+    month: state.month,
+    archivedAt: new Date().toISOString(),
+    income: JSON.parse(JSON.stringify(state.income)),
+    fixed: JSON.parse(JSON.stringify(state.fixed)),
+    variable: JSON.parse(JSON.stringify(state.variable)),
+    debts: JSON.parse(JSON.stringify(state.debts)),
+    savingsPercent: state.savingsPercent,
+    investPercent: state.investPercent,
+    savingsBalance: state.savingsBalance,
+    investBalance: state.investBalance,
+    investItems: JSON.parse(JSON.stringify(state.investItems||[])),
+    portfolio: JSON.parse(JSON.stringify(state.portfolio||[])),
+    emergency: JSON.parse(JSON.stringify(state.emergency)),
+    projects: JSON.parse(JSON.stringify(state.projects||[])),
+    totals: {
+      income: t.totalIncome, fixed: t.totalFixed, debts: t.totalDebts,
+      varSpent: t.totalVarSpent, savings: t.savingsAmt, invest: t.investAmt,
+      committed: t.totalCommitted, remaining: t.realRemaining
+    }
+  };
+  history.unshift(snapshot);
+  saveHistory();
+
+  const now = new Date();
+  const nextMonth = new Date(now.getFullYear(), now.getMonth()+1, 1);
+  const newMonthLabel = nextMonth.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  state.month = newMonthLabel.charAt(0).toUpperCase()+newMonthLabel.slice(1);
+  state.income = [];
+  state.variable = (state.variable||[]).map(v=>({...v, spent:0}));
+  state.debts = (state.debts||[]).map(d=>({...d, paid:false}));
+  state.savingsBalance = (Number(state.savingsBalance)||0) + t.savingsAmt;
+  const invItemsTotal = (state.investItems||[]).reduce((a,i)=>a+(Number(i.amount)||0),0);
+  if(invItemsTotal>0){
+    if(state.investItems.length===1){
+      state.investItems[0].amount = (Number(state.investItems[0].amount)||0) + t.investAmt;
+    }
+  } else {
+    state.investBalance = (Number(state.investBalance)||0) + t.investAmt;
+  }
+
+  scheduleSave();
+  activeTab = 'resumen';
+  render();
+  alert(`✅ Mes de ${snapshot.month} archivado. Ahora estás en ${state.month}.`);
+}
+
+/* ===================== SVG CHARTS ===================== */
+function donutChart(slices, cx, cy, r, hole){
+  const total = slices.reduce((a,s)=>a+s.val,0);
+  if(total<=0) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#eee"/>`;
+  let angle = -Math.PI/2;
+  const paths=[];
+  slices.forEach(s=>{
+    if(s.val<=0) return;
+    const sweep = (s.val/total)*2*Math.PI;
+    const x1=cx+r*Math.cos(angle), y1=cy+r*Math.sin(angle);
+    const x2=cx+r*Math.cos(angle+sweep), y2=cy+r*Math.sin(angle+sweep);
+    const xi1=cx+hole*Math.cos(angle), yi1=cy+hole*Math.sin(angle);
+    const xi2=cx+hole*Math.cos(angle+sweep), yi2=cy+hole*Math.sin(angle+sweep);
+    const large=sweep>Math.PI?1:0;
+    paths.push(`<path d="M${x1},${y1} A${r},${r},0,${large},1,${x2},${y2} L${xi2},${yi2} A${hole},${hole},0,${large},0,${xi1},${yi1} Z" fill="${s.color}"/>`);
+    angle+=sweep;
+  });
+  return paths.join('');
+}
+
+function barChart(bars, w, h){
+  if(!bars.length) return `<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#999" font-size="12">Sin datos</text>`;
+  const maxV = Math.max(...bars.map(b=>Math.max(b.value||0,b.budget||0)),1);
+  const padL=40, padR=10, padT=10, padB=46;
+  const chartW=w-padL-padR, chartH=h-padT-padB;
+  const barW = Math.min(30, (chartW/bars.length)*0.55);
+  const gap = chartW/bars.length;
+  const parts=[];
+  [0,.25,.5,.75,1].forEach(f=>{
+    const y=padT+chartH*(1-f);
+    parts.push(`<line x1="${padL}" y1="${y}" x2="${w-padR}" y2="${y}" stroke="#eee" stroke-width="1"/>`);
+    parts.push(`<text x="${padL-5}" y="${y+4}" text-anchor="end" fill="#aaa" font-size="9">${fmt(maxV*f)}</text>`);
+  });
+  bars.forEach((b,i)=>{
+    const cx = padL + gap*i + gap/2;
+    if(b.budget>0){
+      const bh = (b.budget/maxV)*chartH;
+      parts.push(`<rect x="${cx-barW/2-2}" y="${padT+chartH-bh}" width="${barW+4}" height="${bh}" rx="3" fill="${b.color}22"/>`);
+    }
+    if(b.value>0){
+      const bh = (b.value/maxV)*chartH;
+      const over = b.budget>0 && b.value>b.budget;
+      parts.push(`<rect x="${cx-barW/2}" y="${padT+chartH-bh}" width="${barW}" height="${bh}" rx="3" fill="${over?'#B6452C':b.color}"/>`);
+    }
+    const lbl = (b.label||'').length>8?b.label.slice(0,7)+'…':b.label;
+    parts.push(`<text x="${cx}" y="${padT+chartH+14}" text-anchor="middle" fill="#666" font-size="9">${esc(lbl)}</text>`);
+  });
+  return parts.join('');
+}
+
+function lineChart(points, w, h){
+  if(!points.length) return '';
+  const maxV=Math.max(...points.map(p=>Math.max(p.value,p.income)),1);
+  const padL=48,padR=10,padT=14,padB=46;
+  const cw=w-padL-padR, ch=h-padT-padB;
+  const parts=[];
+  [0,.25,.5,.75,1].forEach(f=>{
+    const y=padT+ch*(1-f);
+    parts.push(`<line x1="${padL}" y1="${y}" x2="${w-padR}" y2="${y}" stroke="#eee" stroke-width="1"/>`);
+    parts.push(`<text x="${padL-5}" y="${y+4}" text-anchor="end" fill="#aaa" font-size="9">${fmt(maxV*f)}</text>`);
+  });
+  function ptX(i){ return padL+(i/(points.length-1||1))*cw; }
+  function ptY(v){ return padT+ch*(1-clamp(v/maxV,0,1)); }
+  const incPath = points.map((p,i)=>`${i===0?'M':'L'}${ptX(i)},${ptY(p.income)}`).join(' ');
+  parts.push(`<path d="${incPath}" fill="none" stroke="#7C8FC4" stroke-width="2" stroke-dasharray="5,3" opacity=".6"/>`);
+  const freePath = points.map((p,i)=>`${i===0?'M':'L'}${ptX(i)},${ptY(Math.max(0,p.value))}`).join(' ');
+  parts.push(`<path d="${freePath}" fill="none" stroke="#4F7A5E" stroke-width="2.5"/>`);
+  const areaPath = points.map((p,i)=>`${i===0?'M':'L'}${ptX(i)},${ptY(Math.max(0,p.value))}`).join(' ')
+    +` L${ptX(points.length-1)},${padT+ch} L${ptX(0)},${padT+ch} Z`;
+  parts.push(`<path d="${areaPath}" fill="rgba(79,122,94,.12)"/>`);
+  points.forEach((p,i)=>{
+    if(i%3===0||i===points.length-1){
+      parts.push(`<circle cx="${ptX(i)}" cy="${ptY(Math.max(0,p.value))}" r="3.5" fill="#4F7A5E"/>`);
+      parts.push(`<text x="${ptX(i)}" y="${padT+ch+14}" text-anchor="middle" fill="#888" font-size="9">${esc(p.label)}</text>`);
+    }
+  });
+  return parts.join('');
+}
+
+/* ===================== ALERT BANNER ===================== */
+function renderAlertBanner(){
+  const al = getDueAlerts();
+  const totalCount = al.overdue.length + al.today.length + al.upcoming.length;
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+
+  if(!totalCount){
+    return `<div style="background:var(--sage-soft);border:1px solid #B7CFBD;border-radius:var(--radius);padding:10px 15px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px">
+      <span>✅ <b>Sin vencimientos urgentes:</b> no hay pagos vencidos, de hoy ni de los próximos 5 días pendientes.</span>
+      <button class="btn-sm" onclick="requestBrowserNotifications()">🔔 Notificaciones (${perm})</button>
+    </div>`;
+  }
+
+  const mkItems = arr => arr.length
+    ? arr.map(x=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed var(--paper-dim)"><span><b>${esc(x.name)}</b> (día ${x.dueDay})</span><span class="mono">${fmt(x.amount)}</span></div>`).join('')
+    : `<div style="font-size:11.5px;color:var(--text-dim)">Ninguno</div>`;
+
+  return `<div class="alert-banner">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <span style="font-weight:700;color:var(--rust);font-size:13.5px">⏰ Alertas de Vencimientos</span>
+        <span style="font-size:12px;margin-left:8px">Total a cubrir: <b class="mono" style="color:var(--rust)">${fmt(al.grandTotal)}</b></span>
+      </div>
+      <button class="btn-sm" onclick="requestBrowserNotifications()">🔔 Activar notificaciones (${perm})</button>
+    </div>
+    <div class="alert-cols">
+      <div class="alert-col">
+        <div style="font-size:11px;font-weight:700;color:var(--rust);margin-bottom:4px">Vencidos (${al.overdue.length}) · ${fmt(al.overdueTotal)}</div>
+        ${mkItems(al.overdue)}
+      </div>
+      <div class="alert-col">
+        <div style="font-size:11px;font-weight:700;color:#7A5A00;margin-bottom:4px">Vencen hoy (${al.today.length}) · ${fmt(al.todayTotal)}</div>
+        ${mkItems(al.today)}
+      </div>
+      <div class="alert-col">
+        <div style="font-size:11px;font-weight:700;color:var(--sage);margin-bottom:4px">Próximos 5 días (${al.upcoming.length}) · ${fmt(al.upcomingTotal)}</div>
+        ${mkItems(al.upcoming)}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ===================== RENDER HEADER ===================== */
+function renderHeader(t){
+  const colors={'fixed':'#7C8FC4','debts':'#B6452C','savings':'#4F7A5E','invest':'#C9A227','project':'#9B6FB0','var':'rgba(250,246,239,.55)'};
+  let bar='';
+  if(t.totalIncome>0){
+    const mk=(c,a)=>{ const w=clamp(a/t.totalIncome*100,0,100); return w>0?`<div class="alloc-seg" style="width:${w}%;background:${colors[c]}"></div>`:''; };
+    bar=mk('fixed',t.totalFixed)+mk('debts',t.totalDebts)+mk('savings',t.savingsAmt)
+      +mk('invest',t.investAmt)+mk('project',t.projMonthly)+mk('var',t.totalVarSpent);
+    const used=clamp((t.totalCommitted+t.totalVarSpent)/t.totalIncome*100,0,100);
+    const fw=clamp(100-used,0,100);
+    if(fw>0) bar+=`<div class="alloc-seg" style="width:${fw}%;background:rgba(250,246,239,.12)"></div>`;
+  }
+  return `<div class="header">
+    <div class="header-top">
+      <div class="brand">Mi Presupuesto<small>Control mensual personal · Mercado y vencimientos</small></div>
+      <div style="text-align:right">
+        <input class="month-input" data-fk="meta:month" value="${esc(state.month)}" oninput="updateMonth(this.value)" placeholder="Mes">
+        <div class="save-status" id="sv">${esc(saveStatusText)}</div>
+        <div style="font-size:9.5px;color:rgba(250,246,239,.35);margin-top:1px">Guardado en este navegador</div>
+      </div>
+    </div>
+    <div class="alloc-bar">${bar||'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:rgba(250,246,239,.45);padding:7px 12px">Cargá tus ingresos para ver el desglose</span>'}</div>
+    <div class="alloc-legend">
+      <span><i class="dot" style="background:#7C8FC4"></i>Fijos ${fmt(t.totalFixed)}</span>
+      <span><i class="dot" style="background:#B6452C"></i>Deudas ${fmt(t.totalDebts)}</span>
+      <span><i class="dot" style="background:#4F7A5E"></i>Ahorro ${fmt(t.savingsAmt)}</span>
+      <span><i class="dot" style="background:#C9A227"></i>Inversión ${fmt(t.investAmt)}</span>
+      <span><i class="dot" style="background:#9B6FB0"></i>Proyecto ${fmt(t.projMonthly)}</span>
+      <span><i class="dot" style="background:rgba(250,246,239,.55)"></i>Variables ${fmt(t.totalVarSpent)}</span>
+    </div>
+    <div class="summary-row">
+      <div class="summary-cell"><div class="label">Ingreso total</div><div class="value mono">${fmt(t.totalIncome)}</div></div>
+      <div class="summary-cell"><div class="label">Comprometido</div><div class="value mono">${fmt(t.totalCommitted)}</div></div>
+      <div class="summary-cell ${t.realRemaining<0?'neg':'pos'}"><div class="label">${t.realRemaining<0?'Falta cubrir':'Disponible real'}</div><div class="value mono">${fmt(Math.abs(t.realRemaining))}</div></div>
+    </div>
+  </div>`;
+}
+
+/* ===================== TABS ===================== */
+const TABS=[
+  ['resumen','Resumen'],
+  ['ingresos','Ingresos'],
+  ['fijos','Gastos fijos'],
+  ['variables','Gastos variables'],
+  ['deudas','Deudas'],
+  ['ahorro','Ahorro y Cartera'],
+  ['emergencia','Emergencia'],
+  ['proyecto','Proyectos'],
+  ['mercado','Mercado y Noticias'],
+  ['graficos','Gráficos'],
+  ['historial','📅 Historial']
+];
+function renderTabsNav(){
+  return `<div class="tabs">${TABS.map(([k,l])=>`<button class="tab-btn ${activeTab===k?'active':''}" onclick="switchTab('${k}')">${l}</button>`).join('')}</div>`;
+}
+
+/* ===================== RESUMEN ===================== */
+function generateTips(t){
+  const tips=[];
+  if(t.totalIncome===0){
+    tips.push({l:'tip',h:'<b>Empezá por tus ingresos.</b> Cargalos en la pestaña "Ingresos" para que todo se calcule automáticamente.'});
+    return tips;
+  }
+  (state.variable||[]).filter(v=>Number(v.budget)>0&&Number(v.spent)>Number(v.budget))
+    .sort((a,b)=>(b.spent-b.budget)-(a.spent-a.budget)).slice(0,3).forEach(v=>{
+      const ex=v.spent-v.budget;
+      tips.push({l:'alert',h:`<b>"${esc(v.name||'Sin nombre')}" superó el presupuesto</b> por ${fmt(ex)}. Ajustá el límite o recortá ese gasto el próximo mes.`});
+    });
+  if(t.realRemaining<0) tips.push({l:'alert',h:`<b>Déficit de ${fmt(Math.abs(t.realRemaining))} este mes.</b> Revisá los gastos variables más altos.`});
+  else if(t.realRemaining>0) tips.push({l:'success',h:`Sobran <b>${fmt(t.realRemaining)}</b> sin asignar. Considerá sumarlos al fondo de emergencia o a tus proyectos.`});
+  if(t.totalVarSpent>t.totalIncome*0.5) tips.push({l:'warn',h:'Gastos variables superan el 50% del ingreso. Regla 50/30/20: 50% necesidades, 30% deseos, 20% ahorro/inversión.'});
+  const ef=state.emergency;
+  if(t.emergTarget>0){
+    if(ef.current<t.emergTarget) tips.push({l:'warn',h:`Fondo de emergencia: ${fmt(ef.current)} de ${fmt(t.emergTarget)}. Completalo antes de aumentar el % de inversión.`});
+    else tips.push({l:'success',h:'Fondo de emergencia completo. Podés redirigir ese ahorro extra a inversión.'});
+  }
+  if(t.totalDebts>0&&Number(state.investPercent)>0) tips.push({l:'tip',h:'Con deudas activas, conviene cancelar primero las de mayor interés antes de invertir más.'});
+  return tips;
+}
+
+function renderResumen(t){
+  const ico={alert:'⚠️',warn:'🟡',tip:'💡',success:'✅'};
+  const ord={alert:0,warn:1,tip:2,success:3};
+  const tips=generateTips(t).sort((a,b)=>ord[a.l]-ord[b.l]);
+  const varS=[...(state.variable||[])].sort((a,b)=>(b.spent||0)-(a.spent||0));
+  const maxS=Math.max(1,...varS.map(v=>Number(v.spent)||0));
+  const ec = state.econ;
+
+  return `
+  ${renderAlertBanner()}
+  <h2 class="section-title">Resumen del mes</h2>
+  <p class="section-sub">Contexto rápido, alertas de vencimientos y recomendaciones automáticas.</p>
+
+  <div class="mkt-grid">
+    <div class="mkt-box"><div class="k">Dólar Oficial</div><div class="v">${fmt(ec.dolarOficial)}</div></div>
+    <div class="mkt-box"><div class="k">Dólar MEP</div><div class="v">${fmt(ec.dolarMep)}</div></div>
+    <div class="mkt-box"><div class="k">Dólar CCL</div><div class="v">${fmt(ec.dolarCcl)}</div></div>
+    <div class="mkt-box"><div class="k">Inflación Mensual</div><div class="v">${Number(ec.inflMonthly||0).toFixed(1)}%</div></div>
+    <div class="mkt-box"><div class="k">BTC / ETH</div><div class="v" style="font-size:13px">${fmtUsd(ec.btcUsd)} · ${fmtUsd(ec.ethUsd)}</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Alertas y sugerencias</div>
+    ${tips.map(tp=>`<div class="tip ${tp.l}"><span style="font-size:15px;flex-shrink:0">${ico[tp.l]}</span><span>${tp.h}</span></div>`).join('')}
+  </div>
+  <div class="card">
+    <div class="card-title">Gasto variable por categoría</div>
+    ${varS.length?varS.map(v=>{
+      const over=Number(v.budget)>0&&Number(v.spent)>Number(v.budget);
+      const w=clamp((Number(v.spent)||0)/maxS*100,0,100);
+      return `<div style="display:grid;grid-template-columns:130px 1fr 80px;gap:8px;align-items:center;margin-bottom:8px;font-size:12.5px">
+        <span>${esc(v.name||'Sin nombre')}</span>
+        <div style="height:9px;background:var(--paper-dim);border-radius:4px;overflow:hidden"><div style="height:100%;width:${w}%;background:${over?'#B6452C':'#C9A227'}"></div></div>
+        <span style="font-family:'IBM Plex Mono',monospace;text-align:right;font-size:12px">${fmt(v.spent)}</span>
+      </div>`;
+    }).join(''):`<div class="empty-state">Sin gastos variables registrados.</div>`}
+  </div>
+  <div class="card">
+    <div class="card-title">Ajustes globales</div>
+    <div class="field-row">
+      <div class="field"><label>% Ahorro mensual</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" oninput="updateSetting('savingsPercent',this.value)"></div>
+      <div class="field"><label>% Inversión mensual</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" oninput="updateSetting('investPercent',this.value)"></div>
+    </div>
+  </div>
+  <div style="background:linear-gradient(135deg,var(--ink) 0%,var(--ink-soft) 100%);border-radius:var(--radius);padding:20px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+    <div>
+      <div style="color:var(--gold-soft);font-family:'Fraunces',serif;font-size:16px;font-weight:600">¿Terminaste el mes de ${esc(state.month)}?</div>
+      <div style="color:rgba(250,246,239,0.6);font-size:12px;margin-top:3px">Se archiva en el historial y abrís un mes nuevo. Los gastos fijos, deudas y proyectos se mantienen.</div>
+    </div>
+    <button onclick="closeMonth()" style="background:var(--gold);border:none;color:var(--ink);padding:10px 20px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">Cerrar mes →</button>
+  </div>`;
+}
+
+/* ===================== SIMPLE TABLE ===================== */
+function renderSimpleTable({list,listName,nameLbl,amtLbl,totalLbl}){
+  const total=sum(list,'amount');
+  const rows=list.length?list.map(it=>`<tr>
+    <td><input type="text" data-fk="${listName}:${it.id}:name" value="${esc(it.name||'')}" placeholder="Nombre" oninput="updateItem('${listName}','${it.id}','name',this.value,false)"></td>
+    <td class="num"><input type="text" inputmode="decimal" data-fk="${listName}:${it.id}:amount" value="${it.amount===''?'':it.amount}" placeholder="0" oninput="updateItem('${listName}','${it.id}','amount',this.value,true)"></td>
+    <td><button class="row-del" onclick="removeItem('${listName}','${it.id}')">✕</button></td>
+  </tr>`).join(''):`<tr><td colspan="3"><div class="empty-state">Agregá el primero abajo.</div></td></tr>`;
+  return `<table class="ledger"><thead><tr><th>${nameLbl}</th><th style="text-align:right">${amtLbl}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  <button class="add-row-btn" onclick="addItem('${listName}',{name:'',amount:0})">+ Agregar fila</button>
+  <div class="totals-line"><span>${totalLbl}</span><span class="mono">${fmt(total)}</span></div>`;
+}
+function renderIngresos(){ return `<h2 class="section-title">Ingresos</h2><p class="section-sub">Todas tus fuentes de ingreso mensual.</p><div class="card">${renderSimpleTable({list:state.income,listName:'income',nameLbl:'Fuente',amtLbl:'Monto',totalLbl:'Total ingresos'})}</div>`; }
+function renderFijos(){ return `<h2 class="section-title">Gastos fijos</h2><p class="section-sub">Lo que pagás todos los meses: alquiler, servicios, suscripciones.</p><div class="card">${renderSimpleTable({list:state.fixed,listName:'fixed',nameLbl:'Concepto',amtLbl:'Monto',totalLbl:'Total gastos fijos'})}</div>`; }
+
+/* ===================== VARIABLES ===================== */
+function renderVariables(){
+  const list=state.variable||[];
+  const rows=list.length?list.map(it=>{
+    const over=Number(it.budget)>0&&Number(it.spent)>Number(it.budget);
+    return `<tr>
+      <td><input type="text" data-fk="variable:${it.id}:name" value="${esc(it.name||'')}" placeholder="Categoría" oninput="updateItem('variable','${it.id}','name',this.value,false)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:budget" value="${it.budget===''?'':it.budget}" placeholder="0" oninput="updateItem('variable','${it.id}','budget',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:spent" value="${it.spent===''?'':it.spent}" placeholder="0" style="${over?'color:#B6452C;font-weight:700':''}" oninput="updateItem('variable','${it.id}','spent',this.value,true)"></td>
+      <td><button class="row-del" onclick="removeItem('variable','${it.id}')">✕</button></td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="4"><div class="empty-state">Agregá categorías como comida, transporte, ocio…</div></td></tr>`;
+  const tb=sum(list,'budget'), ts=sum(list,'spent');
+  return `<h2 class="section-title">Gastos variables</h2><p class="section-sub">Presupuestá por categoría y registrá lo gastado para detectar desvíos.</p>
+  <div class="card"><table class="ledger"><thead><tr><th>Categoría</th><th style="text-align:right">Presupuestado</th><th style="text-align:right">Gastado</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  <button class="add-row-btn" onclick="addItem('variable',{name:'',budget:0,spent:0})">+ Agregar categoría</button>
+  <div class="totals-line"><span>Presupuestado</span><span class="mono">${fmt(tb)}</span></div>
+  <div class="totals-line" style="border-top:none;padding-top:0"><span>Gastado</span><span class="mono" style="${ts>tb?'color:#B6452C':''}">${fmt(ts)}</span></div></div>`;
+}
+
+/* ===================== DEUDAS + CALENDARIO (.ICS & GOOGLE) ===================== */
+function renderDeudas(t){
+  const list=state.debts||[];
+
+  const cards=list.length?list.map(d=>{
+    const isCuotas=d.type==='cuotas';
+    const total=Number(d.totalInstallments)||0;
+    const paid=Number(d.paidInstallments)||0;
+    const rem=Math.max(0,total-paid);
+    const progress=total>0?clamp((paid/total)*100,0,100):0;
+    const cuotaAmt=isCuotas&&total>0?(Number(d.totalAmount)||0)/total:0;
+    const allDone=isCuotas&&rem===0&&total>0;
+    const finLabel=debtFinishLabel(d);
+    const finDate=debtFinishDate(d);
+    const isLate=finDate&&finDate<new Date();
+    const monthly=debtMonthlyAmount(d);
+    const remainingTotal=isCuotas?rem*cuotaAmt:(d.paid?0:monthly);
+
+    return `<div class="debt-card ${allDone?'done':''}">
+      <div class="debt-card-top">
+        <div class="debt-card-name" style="flex:1">
+          <input type="text" data-fk="debts:${d.id}:name" value="${esc(d.name||'')}" placeholder="Nombre de la deuda" oninput="updateItem('debts','${d.id}','name',this.value,false)">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${allDone?'<span class="finish-badge done">✅ Terminada</span>':''}
+          <button class="row-del" onclick="removeItem('debts','${d.id}')">✕</button>
+        </div>
+      </div>
+      <div class="debt-meta">
+        <div class="debt-meta-item">
+          <label>Tipo</label>
+          <select data-fk="debts:${d.id}:type" onchange="updateItem('debts','${d.id}','type',this.value,false)">
+            <option value="fijo" ${d.type!=='cuotas'?'selected':''}>Monto fijo mensual</option>
+            <option value="cuotas" ${d.type==='cuotas'?'selected':''}>En cuotas</option>
+          </select>
+        </div>
+        ${isCuotas?`
+        <div class="debt-meta-item">
+          <label>Total de la deuda</label>
+          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:totalAmount" value="${d.totalAmount===''||d.totalAmount===undefined?'':d.totalAmount}" placeholder="0" oninput="updateItem('debts','${d.id}','totalAmount',this.value,true)">
+        </div>
+        <div class="debt-meta-item">
+          <label>Cuotas totales</label>
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:totalInstallments" value="${d.totalInstallments||''}" placeholder="Ej: 12" oninput="updateItem('debts','${d.id}','totalInstallments',this.value,true)">
+        </div>
+        <div class="debt-meta-item">
+          <label>Cuotas pagadas</label>
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:paidInstallments" value="${d.paidInstallments||0}" placeholder="0" oninput="updateItem('debts','${d.id}','paidInstallments',this.value,true)">
+        </div>`:`
+        <div class="debt-meta-item">
+          <label>Monto mensual</label>
+          <input type="text" inputmode="decimal" data-fk="debts:${d.id}:amount" value="${d.amount===''?'':d.amount}" placeholder="0" oninput="updateItem('debts','${d.id}','amount',this.value,true)">
+        </div>`}
+        <div class="debt-meta-item">
+          <label>Día de vencimiento</label>
+          <input type="text" inputmode="numeric" data-fk="debts:${d.id}:dueDay" value="${d.dueDay||''}" placeholder="Ej: 10" oninput="updateItem('debts','${d.id}','dueDay',this.value,true)">
+        </div>
+        <div class="debt-meta-item" style="justify-content:flex-end;align-items:flex-end">
+          <label>¿Pagado este mes?</label>
+          <div style="display:flex;align-items:center;gap:6px;padding:6px 0">
+            <input type="checkbox" data-fk="debts:${d.id}:paid" ${d.paid?'checked':''} onchange="updateItem('debts','${d.id}','paid',this.checked,false)" style="width:17px;height:17px">
+            <span style="font-size:12px;color:${d.paid?'#4F7A5E':'var(--text-dim)'}">${d.paid?'Pagado':'Pendiente'}</span>
+          </div>
+        </div>
+      </div>
+      ${isCuotas&&total>0?`
+      <div style="margin-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;font-size:12.5px">
+          <span><b>${paid}</b> de <b>${total}</b> cuotas pagadas &nbsp;·&nbsp; <b>${fmt(cuotaAmt)}/mes</b></span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px">${pct(progress)}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${progress}%;background:${allDone?'#4F7A5E':'#7C8FC4'}"></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:11.5px;color:var(--text-dim)">
+          <span>${rem>0?`${rem} cuotas restantes · Saldo: <b style="color:#B6452C">${fmt(remainingTotal)}</b>`:'Completada'}</span>
+          ${finLabel&&!allDone?`<span class="finish-badge ${isLate?'late':''}">🏁 Termina: ${finLabel}</span>`:
+            allDone?'<span class="finish-badge done">✅ Pagada</span>':''}
+        </div>
+      </div>`:''}
+    </div>`;
+  }).join(''):`<div class="empty-state">Sin deudas cargadas. Usá el botón de abajo para agregar.</div>`;
+
+  const totalMensual = list.reduce((a,d)=>{ const rem=debtRemainingInstallments(d); return a+((d.type==='cuotas'&&rem===0)?0:debtMonthlyAmount(d)); },0);
+  const saldoTotal = list.filter(d=>d.type==='cuotas').reduce((a,d)=>{
+    const rem=debtRemainingInstallments(d); return a+rem*debtMonthlyAmount(d);
+  },0);
+
+  return `
+  ${renderAlertBanner()}
+  <h2 class="section-title">Deudas y cuentas por pagar</h2>
+  <p class="section-sub">Cuotas o montos fijos con alertas automáticas, exportación .ics y sincronización opcional con Google Calendar.</p>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Calendario y recordatorios</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-gold" onclick="exportCalendarIcs()">📅 Exportar vencimientos al Calendario (.ics)</button>
+        <button class="btn-sm" onclick="gcalPanelOpen=!gcalPanelOpen;render()">${gcalPanelOpen?'Ocultar Google Calendar API':'Configurar Google Calendar API'}</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--text-dim)">El archivo <b>.ics</b> incluye todas las cuotas y vencimientos pendientes con alarma <b>24 horas antes (VALARM)</b> para Google Calendar, Outlook y móvil.</div>
+    ${gcalPanelOpen?`
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <div class="field-row">
+          <div class="field">
+            <label>Google OAuth Client ID</label>
+            <input type="text" data-fk="gcal:clientId" value="${esc(state.gcal.clientId||'')}" placeholder="xxxxx.apps.googleusercontent.com" oninput="updateGcal('clientId',this.value)">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <span style="font-size:11px;color:var(--text-dim)">Requiere habilitar Google Calendar API y autorizar este origen en Google Cloud Console.</span>
+          <button class="btn-sm" onclick="syncToGoogleCalendar()">Enviar eventos a Google Calendar</button>
+        </div>
+      </div>
+    `:''}
+  </div>
+
+  ${cards}
+  <button class="add-row-btn" onclick="addItem('debts',{name:'',type:'fijo',amount:0,totalAmount:0,totalInstallments:0,paidInstallments:0,dueDay:'',paid:false})">+ Agregar deuda / cuenta</button>
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">Resumen de deudas</div>
+    <div class="totals-line" style="border-top:none;margin-top:0;padding-top:0"><span>Compromiso mensual actual</span><span class="mono">${fmt(totalMensual)}</span></div>
+    ${saldoTotal>0?`<div class="totals-line" style="border-top:none;padding-top:0;color:#B6452C"><span>Saldo total en cuotas</span><span class="mono">${fmt(saldoTotal)}</span></div>`:''}
+  </div>`;
+}
+
+/* ===================== AHORRO + CARTERA ===================== */
+function renderAhorro(t){
+  const savBal = Number(state.savingsBalance)||0;
+  const invBal = Number(state.investBalance)||0;
+  const invItems = state.investItems||[];
+  const portfolio = state.portfolio||[];
+  const pSum = t.portfolioSummary;
+
+  const invItemsTotal = invItems.reduce((a,i)=>a+(Number(i.amount)||0),0);
+  const invTotal = invItemsTotal > 0 ? invItemsTotal : invBal;
+  const savAcum = savBal + t.savingsAmt;
+  const invAcum = invTotal + pSum.totalValueArs + t.investAmt;
+
+  const portRows = portfolio.length ? portfolio.map(pos=>{
+    const tk = (pos.ticker||'').trim().toUpperCase();
+    const livePx = marketStatus.quotes[tk] || Number(pos.avgPrice) || 0;
+    const valArs = positionValueArs(pos);
+    const costArs = positionCostArs(pos);
+    const diff = valArs - costArs;
+    return `<tr>
+      <td>
+        <select data-fk="port:${pos.id}:assetClass" onchange="updateItem('portfolio','${pos.id}','assetClass',this.value,false)">
+          ${['CEDEARs','ETFs','Acciones','Criptomonedas','Fondos Líquidos'].map(c=>`<option value="${c}" ${pos.assetClass===c?'selected':''}>${c}</option>`).join('')}
+        </select>
+      </td>
+      <td><input type="text" data-fk="port:${pos.id}:ticker" value="${esc(pos.ticker||'')}" placeholder="Ej: AAPL, VOO, BTC" oninput="updateItem('portfolio','${pos.id}','ticker',this.value,false)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:qty" value="${pos.qty||''}" placeholder="0" oninput="updateItem('portfolio','${pos.id}','qty',this.value,true)"></td>
+      <td class="num"><input type="text" inputmode="decimal" data-fk="port:${pos.id}:avgPrice" value="${pos.avgPrice||''}" placeholder="0" oninput="updateItem('portfolio','${pos.id}','avgPrice',this.value,true)"></td>
+      <td>
+        <select data-fk="port:${pos.id}:currency" onchange="updateItem('portfolio','${pos.id}','currency',this.value,false)">
+          <option value="ARS" ${pos.currency!=='USD'?'selected':''}>ARS</option>
+          <option value="USD" ${pos.currency==='USD'?'selected':''}>USD</option>
+        </select>
+      </td>
+      <td class="num" style="color:${diff>=0?'#4F7A5E':'#B6452C'};font-weight:600">${fmt(valArs)} <small style="font-weight:400;color:var(--text-dim)">(${pos.currency==='USD'?fmtUsd(livePx):fmt(livePx)})</small></td>
+      <td><button class="row-del" onclick="removeItem('portfolio','${pos.id}')">✕</button></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7"><div class="empty-state" style="padding:12px">Cargá posiciones en CEDEARs, ETFs, Acciones, Cripto o Fondos Líquidos.</div></td></tr>`;
+
+  const invRows = invItems.length ? invItems.map(it=>`<tr>
+    <td><input type="text" data-fk="invItems:${it.id}:name" value="${esc(it.name||'')}" placeholder="Ej: IoL, Binance…" oninput="updateItem('investItems','${it.id}','name',this.value,false)"></td>
+    <td><input type="text" data-fk="invItems:${it.id}:platform" value="${esc(it.platform||'')}" placeholder="Plataforma" oninput="updateItem('investItems','${it.id}','platform',this.value,false)"></td>
+    <td class="num"><input type="text" inputmode="decimal" data-fk="invItems:${it.id}:amount" value="${it.amount||''}" placeholder="0" oninput="updateItem('investItems','${it.id}','amount',this.value,true)"></td>
+    <td><button class="row-del" onclick="removeItem('investItems','${it.id}')">✕</button></td>
+  </tr>`).join('') : `<tr><td colspan="4"><div class="empty-state" style="padding:12px">Agregá tus inversiones actuales abajo.</div></td></tr>`;
+
+  return `<h2 class="section-title">Ahorro, Cartera e Inversión</h2>
+  <p class="section-sub">Administrá aportes mensuales, saldos previos y tu cartera detallada por activo.</p>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Cartera de Inversiones (CEDEARs, ETFs, Acciones, Cripto, Fondos Líquidos)</span>
+      <button class="btn-sm" onclick="syncMarketData()">↻ Actualizar precios</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>Clase</th><th>Ticker</th><th style="text-align:right">Cantidad</th>
+            <th style="text-align:right">Precio prom.</th><th>Moneda</th>
+            <th style="text-align:right">Valor est. (ARS)</th><th></th>
+          </tr>
+        </thead>
+        <tbody>${portRows}</tbody>
+      </table>
+    </div>
+    <button class="add-row-btn" onclick="addItem('portfolio',{assetClass:'CEDEARs',ticker:'',qty:0,avgPrice:0,currency:'ARS'})">+ Agregar posición</button>
+    <div class="totals-line">
+      <span>Valor cartera (${fmt(pSum.totalValueArs)} · Rendimiento est.: <b style="color:${pSum.pnlArs>=0?'#4F7A5E':'#B6452C'}">${pSum.pnlArs>=0?'+':''}${fmt(pSum.pnlArs)} (${pSum.pnlPct.toFixed(1)}%)</b>)</span>
+      <span class="mono">${fmt(pSum.totalValueArs)}</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Aportes mensuales automáticos</div>
+    <div class="field-row">
+      <div class="field"><label>% del ingreso a ahorro</label><input type="text" inputmode="numeric" data-fk="meta:sav" value="${state.savingsPercent}" oninput="updateSetting('savingsPercent',this.value)"></div>
+      <div class="field"><label>% del ingreso a inversión</label><input type="text" inputmode="numeric" data-fk="meta:inv" value="${state.investPercent}" oninput="updateSetting('investPercent',this.value)"></div>
+    </div>
+    <div class="totals-line" style="border-top:none;margin-top:0;padding-top:0"><span>Ahorro mensual estimado</span><span class="mono">${fmt(t.savingsAmt)}</span></div>
+    <div class="totals-line" style="border-top:none;padding-top:0"><span>Inversión mensual estimada</span><span class="mono">${fmt(t.investAmt)}</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Saldo de ahorro y cuentas / plataformas</div>
+    <div class="field-row">
+      <div class="field"><label>Total ahorrado (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:savBal" value="${state.savingsBalance||''}" placeholder="0" oninput="updateWealth('savingsBalance',this.value)"></div>
+      <div class="field"><label>Total invertido global (saldo previo)</label><input type="text" inputmode="decimal" data-fk="meta:invBal" value="${state.investBalance||''}" placeholder="0" oninput="updateWealth('investBalance',this.value)" ${invItems.length?'disabled style="opacity:.4;cursor:not-allowed"':''}></div>
+    </div>
+    <table class="ledger">
+      <thead><tr><th>Descripción / activo</th><th>Plataforma</th><th style="text-align:right">Monto actual</th><th></th></tr></thead>
+      <tbody>${invRows}</tbody>
+    </table>
+    <button class="add-row-btn" onclick="addItem('investItems',{name:'',platform:'',amount:0})">+ Agregar cuenta / plataforma</button>
+    <div class="totals-line"><span>Ahorro acumulado (previo + mes)</span><span class="mono">${fmt(savAcum)}</span></div>
+    <div class="totals-line" style="border-top:none;padding-top:0"><span>Inversión + cartera estimada</span><span class="mono">${fmt(invAcum)}</span></div>
+  </div>`;
+}
+
+/* ===================== EMERGENCIA ===================== */
+function renderEmergencia(t){
+  const cur=Number(state.emergency.current)||0;
+  const prog=t.emergTarget>0?clamp((cur/t.emergTarget)*100,0,100):0;
+  return `<h2 class="section-title">Fondo de emergencia</h2>
+  <p class="section-sub">Meta: N meses de gastos fijos disponibles para imprevistos.</p>
+  <div class="card">
+    <div class="field-row">
+      <div class="field"><label>Meses de gastos fijos como meta</label><input type="text" inputmode="numeric" data-fk="meta:emM" value="${state.emergency.targetMonths}" oninput="updateEmergency('targetMonths',this.value)"></div>
+      <div class="field"><label>Monto ahorrado actualmente</label><input type="text" inputmode="decimal" data-fk="meta:emC" value="${state.emergency.current}" oninput="updateEmergency('current',this.value)"></div>
+    </div>
+    <div class="totals-line" style="border-top:none;margin-top:0;padding-top:0"><span>Meta (${state.emergency.targetMonths} meses)</span><span class="mono">${fmt(t.emergTarget)}</span></div>
+    <div class="progress-track" style="margin-top:10px"><div class="progress-fill" style="width:${prog}%;background:${prog>=100?'#4F7A5E':prog>=60?'#C9A227':'#B6452C'}"></div></div>
+    <div class="progress-label"><span>${fmt(cur)} ahorrado</span><span>${pct(prog)} de la meta</span></div>
+  </div>`;
+}
+
+/* ===================== PROYECTOS CONECTADOS A CARTERA E INFLACIÓN ===================== */
+function monthsBetween(dt){
+  if(!dt) return 0;
+  const t=new Date(dt), n=new Date();
+  return Math.max(0, (t.getFullYear()-n.getFullYear())*12+(t.getMonth()-n.getMonth()));
+}
+
+function renderProyecto(t){
+  const list = state.projects||[];
+  const totalAporte = list.reduce((a,p)=>a+(Number(p.monthlyPlanned)||0),0);
+  const pSum = t.portfolioSummary;
+  const projMonthlyInfl = Math.max(0, Number(state.econ.inflProjectedMonthly ?? state.econ.inflMonthly ?? 0))/100;
+
+  const cards = list.length ? list.map((pr, idx)=>{
+    const tgtBase = Number(pr.target)||0;
+    const curOwn  = Number(pr.current)||0;
+    const meses   = monthsBetween(pr.targetDate);
+    const inflFactor = meses > 0 ? Math.pow(1 + projMonthlyInfl, meses) : 1;
+    const tgtAdj  = tgtBase * inflFactor;
+    const portContribution = pr.usePortfolio ? pSum.totalValueArs : 0;
+    const effectiveSaved = curOwn + portContribution;
+    const prog = tgtAdj > 0 ? clamp((effectiveSaved / tgtAdj)*100, 0, 100) : 0;
+    const falta = Math.max(0, tgtAdj - effectiveSaved);
+    const nec = meses > 0 ? falta / meses : null;
+    const done = tgtAdj > 0 && effectiveSaved >= tgtAdj;
+    const colores=['#9B6FB0','#4F7A5E','#C9A227','#7C8FC4','#E08C73','#B6452C'];
+
+    return `<div class="debt-card ${done?'done':''}">
+      <div class="debt-card-top">
+        <div class="debt-card-name" style="flex:1">
+          <input type="text" data-fk="proj:${pr.id}:name" value="${esc(pr.name||'')}" placeholder="Ej: Ampliación de cocina / Auto" oninput="updateProjectItem('${pr.id}','name',this.value,false)" style="font-size:14px;font-weight:700">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${done?'<span class="finish-badge done">✅ Meta alcanzada</span>':''}
+          <button class="row-del" onclick="removeItem('projects','${pr.id}')">✕</button>
+        </div>
+      </div>
+      <div class="debt-meta">
+        <div class="debt-meta-item">
+          <label>Costo actual estimado</label>
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:target" value="${pr.target||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','target',this.value,true)">
+        </div>
+        <div class="debt-meta-item">
+          <label>Ahorrado directo</label>
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:current" value="${pr.current||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','current',this.value,true)">
+        </div>
+        <div class="debt-meta-item">
+          <label>Aporte mensual</label>
+          <input type="text" inputmode="decimal" data-fk="proj:${pr.id}:monthlyPlanned" value="${pr.monthlyPlanned||''}" placeholder="0" oninput="updateProjectItem('${pr.id}','monthlyPlanned',this.value,true)">
+        </div>
+        <div class="debt-meta-item">
+          <label>Fecha objetivo</label>
+          <input type="date" data-fk="proj:${pr.id}:targetDate" value="${pr.targetDate||''}" oninput="updateProjectItem('${pr.id}','targetDate',this.value,false)">
+        </div>
+        <div class="debt-meta-item" style="justify-content:flex-end;align-items:flex-end">
+          <label>Vincular cartera</label>
+          <div style="display:flex;align-items:center;gap:6px;padding:6px 0">
+            <input type="checkbox" data-fk="proj:${pr.id}:usePortfolio" ${pr.usePortfolio?'checked':''} onchange="updateProjectItem('${pr.id}','usePortfolio',this.checked,false)" style="width:17px;height:17px">
+            <span style="font-size:12px">+${fmt(pSum.totalValueArs)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${prog}%;background:${done?'#4F7A5E':colores[idx%colores.length]}"></div></div>
+      <div class="progress-label">
+        <span>Cubierto: <b>${fmt(effectiveSaved)}</b> de <b>${fmt(tgtAdj)}</b> ajustado por inflación (${pct(prog)})</span>
+        <span>${falta>0?`Falta real: <b style="color:var(--rust)">${fmt(falta)}</b>`:''}</span>
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text-dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <span>Inflación proyectada: <b>${(projMonthlyInfl*100).toFixed(1)}%/mes</b> en ${meses} meses (rendimiento cartera: ${pSum.pnlPct>=0?'+':''}${pSum.pnlPct.toFixed(1)}%)</span>
+        ${nec!==null&&!done?`<span>Ritmo necesario: <b style="color:${Number(pr.monthlyPlanned||0)>=nec?'#4F7A5E':'#B6452C'}">${fmt(nec)}/mes</b></span>`:''}
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty-state">Todavía no tenés proyectos. Agregá el primero abajo.</div>`;
+
+  return `<h2 class="section-title">Proyectos a Futuro</h2>
+  <p class="section-sub">Calcula cuánto falta para cada meta incorporando la cartera de inversiones y descontando la inflación mensual proyectada.</p>
+
+  <div class="card">
+    <div class="card-title">Parámetro de inflación para metas</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Inflación mensual proyectada (%)</label>
+        <input type="text" inputmode="decimal" data-fk="econ:inflProjectedMonthly" value="${state.econ.inflProjectedMonthly ?? ''}" placeholder="2.2" oninput="updateEcon('inflProjectedMonthly',this.value,true)">
+      </div>
+      <div class="field">
+        <label>Valor total cartera vinculable (ARS)</label>
+        <input type="text" readonly value="${fmt(pSum.totalValueArs)}" style="background:var(--paper-dim)">
+      </div>
+    </div>
+  </div>
+
+  ${cards}
+  <button class="add-row-btn" onclick="addItem('projects',{name:'',target:0,current:0,targetDate:'',monthlyPlanned:0,usePortfolio:true})">+ Agregar proyecto</button>
+  ${list.length>1?`<div class="card" style="margin-top:16px">
+    <div class="card-title">Resumen de aportes a proyectos</div>
+    <div class="totals-line"><span>Aporte mensual total a proyectos</span><span class="mono">${fmt(totalAporte)}</span></div>
+  </div>`:''}`;
+}
+
+/* ===================== MERCADO Y NOTICIAS ===================== */
+function renderMercado(){
+  const ec = state.econ;
+  const cats = ['Todas','Inflación','Mercado Local','Wall Street/ETFs','Cripto'];
+  const filteredNews = newsFilter === 'Todas'
+    ? newsItems
+    : newsItems.filter(n=>n.category === newsFilter);
+
+  return `<h2 class="section-title">Contexto Económico, Cotizaciones y Noticias</h2>
+  <p class="section-sub">Indicadores macro, cripto, acciones/ETFs y titulares financieros. Todos los indicadores admiten edición manual de respaldo.</p>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Indicadores Macro, Dólares y Cripto</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--text-dim)">${esc(marketStatus.note)}${marketStatus.lastSync?' · '+esc(marketStatus.lastSync):''}</span>
+        <button class="btn-gold" onclick="syncMarketData()">↻ Sincronizar APIs</button>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Inflación mensual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflMonthly" value="${ec.inflMonthly}" oninput="updateEcon('inflMonthly',this.value,true)"></div>
+      <div class="field"><label>Inflación interanual (%)</label><input type="text" inputmode="decimal" data-fk="econ:inflYoY" value="${ec.inflYoY}" oninput="updateEcon('inflYoY',this.value,true)"></div>
+      <div class="field"><label>Dólar Oficial (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarOficial" value="${ec.dolarOficial}" oninput="updateEcon('dolarOficial',this.value,true)"></div>
+      <div class="field"><label>Dólar MEP (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarMep" value="${ec.dolarMep}" oninput="updateEcon('dolarMep',this.value,true)"></div>
+      <div class="field"><label>Dólar CCL (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:dolarCcl" value="${ec.dolarCcl}" oninput="updateEcon('dolarCcl',this.value,true)"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>BTC (USD)</label><input type="text" inputmode="decimal" data-fk="econ:btcUsd" value="${ec.btcUsd}" oninput="updateEcon('btcUsd',this.value,true)"></div>
+      <div class="field"><label>ETH (USD)</label><input type="text" inputmode="decimal" data-fk="econ:ethUsd" value="${ec.ethUsd}" oninput="updateEcon('ethUsd',this.value,true)"></div>
+      <div class="field"><label>USDT (ARS)</label><input type="text" inputmode="decimal" data-fk="econ:usdtArs" value="${ec.usdtArs}" oninput="updateEcon('usdtArs',this.value,true)"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">API Opcional para Acciones y ETFs (Finnhub / Alpha Vantage)</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Proveedor</label>
+        <select data-fk="econ:equityApiProvider" onchange="updateEcon('equityApiProvider',this.value,false)">
+          <option value="finnhub" ${ec.equityApiProvider!=='alphavantage'?'selected':''}>Finnhub</option>
+          <option value="alphavantage" ${ec.equityApiProvider==='alphavantage'?'selected':''}>Alpha Vantage</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>API Key (opcional)</label>
+        <input type="text" data-fk="econ:equityApiKey" value="${esc(ec.equityApiKey||'')}" placeholder="Pegá tu API Key aquí" oninput="updateEcon('equityApiKey',this.value,false)">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Titulares Financieros (RSS → JSON)</span>
+      <button class="btn-sm" onclick="fetchFinancialNews()">↻ Actualizar noticias</button>
+    </div>
+    <div class="pill-row">
+      ${cats.map(c=>`<button class="pill-btn ${newsFilter===c?'active':''}" onclick="newsFilter='${c}';render()">${c}</button>`).join('')}
+    </div>
+    ${filteredNews.length
+      ? filteredNews.map(n=>`<div class="news-item">
+          <a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>
+          <div class="news-meta">
+            <span><b>${esc(n.category)}</b></span>
+            <span>${esc(n.source)}</span>
+            ${n.pubDate?`<span>${esc(n.pubDate)}</span>`:''}
+          </div>
+        </div>`).join('')
+      : `<div class="empty-state">No hay titulares cargados para "${esc(newsFilter)}" o el feed RSS no respondió. Usá "Actualizar noticias" o revisá tu conexión.</div>`}
+  </div>`;
+}
+
+/* ===================== GRÁFICOS ===================== */
+function renderGraficos(t){
+  const slices=[
+    {val:t.totalFixed,color:'#7C8FC4',label:`Fijos ${fmt(t.totalFixed)}`},
+    {val:t.totalDebts,color:'#B6452C',label:`Deudas ${fmt(t.totalDebts)}`},
+    {val:t.savingsAmt,color:'#4F7A5E',label:`Ahorro ${fmt(t.savingsAmt)}`},
+    {val:t.investAmt,color:'#C9A227',label:`Inversión ${fmt(t.investAmt)}`},
+    {val:t.projMonthly,color:'#9B6FB0',label:`Proyecto ${fmt(t.projMonthly)}`},
+    {val:t.totalVarSpent,color:'#E08C73',label:`Variables ${fmt(t.totalVarSpent)}`},
+  ].filter(s=>s.val>0);
+
+  const donutSvg=`<svg class="chart" viewBox="0 0 260 180" xmlns="http://www.w3.org/2000/svg">
+    ${donutChart(slices,90,90,80,50)}
+    <text x="90" y="85" text-anchor="middle" fill="#555" font-size="10" font-family="Inter">Ingreso</text>
+    <text x="90" y="98" text-anchor="middle" fill="#211C14" font-size="13" font-family="IBM Plex Mono,monospace" font-weight="600">${fmt(t.totalIncome)}</text>
+  </svg>`;
+  const donutLegend=slices.map(s=>`<span><i class="dot" style="background:${s.color}"></i>${s.label}</span>`).join('');
+
+  const colors2=['#C9A227','#4F7A5E','#7C8FC4','#9B6FB0','#E08C73','#B6452C'];
+  const varBars=(state.variable||[]).map((v,i)=>({label:v.name||'—',value:Number(v.spent)||0,budget:Number(v.budget)||0,color:colors2[i%colors2.length]}));
+  const barSvg=`<svg class="chart" viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg">${barChart(varBars,500,200)}</svg>`;
+
+  const proj=computeProjection().slice(0,12);
+  const linePoints=proj.map(p=>({label:p.label,value:p.free,income:p.income}));
+  const lineSvg=`<svg class="chart" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">${lineChart(linePoints,600,220)}</svg>`;
+
+  const scenarios=state.scenarios||defaultState().scenarios;
+  const baseIncome=sum(state.income,'amount');
+  const scenarioFields=scenarios.map((sc,i)=>`
+    <div class="scenario-card">
+      <label>${esc(sc.label)}</label>
+      <input type="text" inputmode="decimal" data-fk="sc:${i}" value="${sc.amount||''}" placeholder="${fmt(baseIncome)} (base)" oninput="updateScenario(${i},this.value)">
+    </div>`).join('');
+
+  const projRows=proj.map(p=>{
+    const cls=p.free<0?'color:#B6452C;font-weight:700':p.free>t.totalIncome*0.2?'color:#4F7A5E':'';
+    return `<tr>
+      <td>${p.label}</td>
+      <td class="num">${fmt(p.income)}</td>
+      <td class="num">${fmt(p.activeDebts)}</td>
+      <td class="num" style="${cls}">${fmt(p.free)}</td>
+    </tr>`;
+  }).join('');
+
+  return `<h2 class="section-title">Gráficos y proyección</h2>
+  <p class="section-sub">Visualización de tu distribución financiera y proyección a 12 meses según cuotas que terminan y sueldo variable.</p>
+  <div class="card"><div class="card-title">Distribución del ingreso actual</div><div class="chart-wrap">${t.totalIncome>0?donutSvg:'<div class="empty-state">Cargá ingresos para ver el gráfico.</div>'}</div>${t.totalIncome>0?`<div class="chart-legend">${donutLegend}</div>`:''}</div>
+  <div class="card"><div class="card-title">Gasto variable: presupuestado vs. gastado</div><div class="chart-wrap">${varBars.length?barSvg:'<div class="empty-state">Sin categorías variables cargadas.</div>'}</div></div>
+  <div class="card"><div class="card-title">Sueldo variable cada 3 meses</div><div class="scenario-grid">${scenarioFields}</div></div>
+  <div class="card"><div class="card-title">Proyección de disponible — próximos 12 meses</div><div class="chart-wrap">${lineSvg}</div></div>
+  <div class="card"><div class="card-title">Tabla mes a mes</div><div style="overflow-x:auto"><table class="ledger"><thead><tr><th>Mes</th><th style="text-align:right">Ingreso</th><th style="text-align:right">Deudas activas</th><th style="text-align:right">Disponible</th></tr></thead><tbody>${projRows}</tbody></table></div></div>`;
+}
+
+/* ===================== EXPORTAR / IMPORTAR ===================== */
+function exportData(){
+  const json = JSON.stringify(state, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toLocaleDateString('es-AR').replace(/\//g,'-');
+  a.href = url;
+  a.download = `presupuesto-${fecha}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(){
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = function(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      try{
+        const parsed = JSON.parse(ev.target.result);
+        if(!parsed || typeof parsed !== 'object'){
+          alert('El archivo no tiene el formato correcto.');
+          return;
+        }
+        if(!confirm(`¿Importar los datos de "${file.name}"? Esto reemplazará los datos actuales en este dispositivo.`)) return;
+        state = normalizeLoadedState(parsed);
+        scheduleSave();
+        render();
+        alert('✅ Datos importados correctamente.');
+      }catch(err){
+        alert('No se pudo leer el archivo. Asegurate de que sea un archivo exportado desde esta app.');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+/* ===================== HISTORIAL ===================== */
+function renderHistorial(){
+  if(!history.length) return `
+    <h2 class="section-title">Historial de meses</h2>
+    <p class="section-sub">Acá vas a ver todos los meses archivados.</p>
+    <div class="empty-state" style="padding:40px 20px">
+      <div style="font-size:32px;margin-bottom:12px">📅</div>
+      <div style="font-weight:600;margin-bottom:6px">Todavía no hay meses archivados</div>
+      <div>Cuando termines el mes usá el botón <b>"Cerrar mes"</b> del Resumen para guardarlo acá y empezar uno nuevo.</div>
+    </div>`;
+
+  const cards = history.map((h,idx)=>{
+    const rem=h.totals.remaining;
+    return `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <div>
+          <div style="font-family:'Fraunces',serif;font-size:17px;font-weight:600">${esc(h.month)}</div>
+          <div style="font-size:11px;color:var(--text-dim)">Archivado el ${new Date(h.archivedAt).toLocaleDateString('es-AR',{day:'numeric',month:'long'})}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;color:${rem>=0?'#4F7A5E':'#B6452C'}">${rem>=0?'+':''}${fmt(rem)}</span>
+          <button onclick="deleteHistoryMonth(${idx})" style="background:none;border:none;color:#ccc;font-size:13px;cursor:pointer" title="Eliminar este mes">✕</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">
+        ${[
+          ['Ingreso',h.totals.income,'#7C8FC4'],
+          ['Gastos fijos',h.totals.fixed,'#888'],
+          ['Deudas',h.totals.debts,'#B6452C'],
+          ['Variables',h.totals.varSpent,'#E08C73'],
+          ['Ahorro',h.totals.savings,'#4F7A5E'],
+          ['Inversión',h.totals.invest,'#C9A227'],
+        ].map(([lbl,val,color])=>`<div style="background:var(--paper-dim);border-radius:7px;padding:8px 10px">
+          <div style="font-size:10px;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.5px">${lbl}</div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;color:${color};margin-top:2px">${fmt(val)}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<h2 class="section-title">Historial de meses</h2><p class="section-sub">${history.length} mes${history.length!==1?'es':''} archivado${history.length!==1?'s':''}.</p>${cards}`;
+}
+
+function deleteHistoryMonth(idx){
+  if(!confirm('¿Eliminar este mes del historial?')) return;
+  history.splice(idx,1); saveHistory(); render();
+}
+
+function renderTabContent(t){
+  switch(activeTab){
+    case 'ingresos': return renderIngresos();
+    case 'fijos': return renderFijos();
+    case 'variables': return renderVariables();
+    case 'deudas': return renderDeudas(t);
+    case 'ahorro': return renderAhorro(t);
+    case 'emergencia': return renderEmergencia(t);
+    case 'proyecto': return renderProyecto(t);
+    case 'mercado': return renderMercado();
+    case 'graficos': return renderGraficos(t);
+    case 'historial': return renderHistorial();
+    default: return renderResumen(t);
+  }
+}
+
+function render(){
+  const fi=captureFocus();
+  const t=computeTotals();
+  document.getElementById('root').innerHTML=`<div class="app">
+    ${renderHeader(t)}
+    ${renderTabsNav()}
+    <div class="content">${renderTabContent(t)}</div>
+  </div>`;
+  restoreFocus(fi);
+}
+
+/* ===================== INIT ===================== */
+(function(){
+  loadState();
+  render();
+  triggerBrowserAlertsOnLoad();
+  syncMarketData();
+  fetchFinancialNews();
+  document.body.insertAdjacentHTML('beforeend',`
+    <div style="position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(22,33,62,0.96);backdrop-filter:blur(8px);padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid rgba(250,246,239,0.1)">
+      <span style="font-size:10.5px;color:rgba(250,246,239,0.45);font-family:'IBM Plex Mono',monospace">Los datos se guardan en este navegador</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="importData()" style="background:rgba(250,246,239,0.1);border:1px solid rgba(250,246,239,0.2);color:rgba(250,246,239,0.85);padding:6px 13px;border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer" title="Cargar datos desde otro dispositivo">⬆ Importar</button>
+        <button onclick="exportData()" style="background:#C9A227;border:none;color:#16213E;padding:6px 13px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer" title="Guardar copia para llevar a otro dispositivo">⬇ Exportar copia</button>
+        <button onclick="resetAll()" style="background:transparent;border:1px solid rgba(182,69,44,0.4);color:rgba(182,69,44,0.7);padding:6px 10px;border-radius:6px;font-size:11px;cursor:pointer">Borrar todo</button>
+      </div>
+    </div>`);
+})();
+</script>
+</body>
+</html>
