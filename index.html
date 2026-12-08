@@ -817,7 +817,8 @@ function closeMonth(){
   saveHistory();
 
   const now = new Date();
-  const nextMonth = new Date(now.getFullYear(), now.getMonth()+1, 1);
+  // Del día 1 al 24 queda el mes actual; desde el 25 se abre el siguiente
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + (now.getDate()>=25 ? 1 : 0), 1);
   const newMonthLabel = nextMonth.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
   state.month = newMonthLabel.charAt(0).toUpperCase()+newMonthLabel.slice(1);
   state.income = [];
