@@ -786,6 +786,19 @@ function switchTab(t){
   if(t==='mercado' && !newsItems.length){ fetchFinancialNews(); }
 }
 
+/* ===================== REABRIR MES ===================== */
+function reopenMonth(){
+  const last = history[0];
+  if(!last) return;
+  if(!confirm(`¿Volver a ${last.month}?\n\nLos datos de ${state.month} se apartan y vuelven cuando cierres el mes.`)) return;
+  const copy = x => JSON.parse(JSON.stringify(x||[]));
+  if(!state.pending) state.pending = {month:state.month, income:copy(state.income), variable:copy(state.variable), debts:copy(state.debts)};
+  ['income','fixed','variable','debts','investItems'].forEach(k=>state[k]=copy(last[k]));
+  ['month','savingsPercent','investPercent','savingsBalance','investBalance'].forEach(k=>state[k]=last[k]);
+  history.shift();
+  saveHistory(); scheduleSave(); activeTab='resumen'; render();
+}
+
 /* ===================== CLOSE MONTH ===================== */
 function closeMonth(){
   const t = computeTotals();
@@ -832,6 +845,14 @@ function closeMonth(){
     }
   } else {
     state.investBalance = (Number(state.investBalance)||0) + t.investAmt;
+  }
+
+  const p = state.pending;
+  if(p && p.month===state.month){
+    state.income = p.income;
+    state.variable.forEach(v=>{ const o=p.variable.find(x=>x.id===v.id); if(o) v.spent=o.spent; });
+    state.debts.forEach(d=>{ const o=p.debts.find(x=>x.id===d.id); if(o) d.paid=o.paid; });
+    delete state.pending;
   }
 
   scheduleSave();
@@ -1090,6 +1111,7 @@ function renderResumen(t){
       <div style="color:var(--gold-soft);font-family:'Fraunces',serif;font-size:16px;font-weight:600">¿Terminaste el mes de ${esc(state.month)}?</div>
       <div style="color:rgba(250,246,239,0.6);font-size:12px;margin-top:3px">Se archiva en el historial y abrís un mes nuevo. Los gastos fijos, deudas y proyectos se mantienen.</div>
     </div>
+    ${history.length?`<button onclick="reopenMonth()" style="background:none;border:1px solid var(--gold);color:var(--gold-soft);padding:10px 16px;border-radius:8px;font-size:13px;cursor:pointer">← Volver al mes anterior</button>`:''}
     <button onclick="closeMonth()" style="background:var(--gold);border:none;color:var(--ink);padding:10px 20px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">Cerrar mes →</button>
   </div>`;
 }
