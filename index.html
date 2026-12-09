@@ -494,7 +494,8 @@ function debtFinishDate(d){
   if(!rem) return null;
   const now=new Date();
   const day=Number(d.dueDay)||1;
-  let extra = day <= now.getDate() ? 1 : 0;
+  // la cuota que queda pendiente corresponde al mes en curso (igual que en los totales)
+  let extra = now.getDate() >= 25 ? 1 : 0;
   const totalMonths = now.getMonth() + extra + (rem-1);
   const yr = now.getFullYear() + Math.floor(totalMonths/12);
   const mo = totalMonths % 12;
