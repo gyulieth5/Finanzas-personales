@@ -211,6 +211,7 @@ function normalizeLoadedState(p){
     merged.projects = [];
   }
   merged.scenarios = (p && Array.isArray(p.scenarios) && p.scenarios.length) ? p.scenarios : defaultState().scenarios;
+  normalizeVariables(merged.variable);
   return merged;
 }
 
@@ -277,6 +278,33 @@ function renderFiles(pid){
     <button onclick="removeFile('${f.id}')" style="background:none;border:none;cursor:pointer">✕</button></div>`).join('');
   return `<div style="margin:10px 0"><b style="font-size:12px">Archivos del proyecto</b>${rows}
     <input type="file" multiple onchange="addFiles('${pid}',this)" style="display:block;margin-top:6px;font-size:12px;max-width:100%"></div>`;
+}
+
+/* ===================== GASTOS VARIABLES: MOVIMIENTOS ===================== */
+let openVar = null;
+function syncSpent(v){ v.spent = (v.entries||[]).reduce((a,e)=>a+(Number(e.amount)||0),0); }
+function normalizeVariables(list){
+  (list||[]).forEach(v=>{
+    if(!Array.isArray(v.entries)){
+      const sp=Number(v.spent)||0;
+      v.entries = sp>0 ? [{id:uid(),desc:'Gasto cargado',amount:sp,date:''}] : [];
+    }
+    syncSpent(v);
+  });
+}
+function toggleVar(id){ openVar = openVar===id ? null : id; render(); }
+function addVarEntry(id){
+  const v=state.variable.find(x=>x.id===id); if(!v) return;
+  const amount=parseNum(document.getElementById('ve-a').value);
+  if(!amount){ alert('Ingresá el monto del gasto.'); return; }
+  v.entries.push({id:uid(), desc:document.getElementById('ve-d').value.trim(), amount, date:new Date().toISOString().slice(0,10)});
+  syncSpent(v); scheduleSave(); render();
+  const d=document.getElementById('ve-d'); if(d) d.focus();
+}
+function removeVarEntry(id,eid){
+  const v=state.variable.find(x=>x.id===id); if(!v) return;
+  v.entries=v.entries.filter(e=>e.id!==eid);
+  syncSpent(v); scheduleSave(); render();
 }
 
 /* ===================== HELPERS ===================== */
@@ -757,10 +785,13 @@ function computeTotals(){
   const totalCommitted = totalFixed+totalDebts+savingsAmt+investAmt+projMonthly;
   const available = totalIncome-totalCommitted;
   const realRemaining = available-totalVarSpent;
+  // lo que de verdad queda libre: reserva lo que falta gastar de cada presupuesto variable
+  const varReserved = (state.variable||[]).reduce((a,v)=>a+Math.max(Number(v.budget)||0,Number(v.spent)||0),0);
+  const freeAfterBudgets = available-varReserved;
   const emergTarget = (Number(state.emergency.targetMonths)||0)*totalFixed;
   const portfolioSummary = computePortfolioSummary();
   return {totalIncome,totalFixed,totalDebts,totalVarBudget,totalVarSpent,
-    savingsAmt,investAmt,projMonthly,totalCommitted,available,realRemaining,emergTarget,portfolioSummary};
+    savingsAmt,investAmt,projMonthly,totalCommitted,available,realRemaining,varReserved,freeAfterBudgets,emergTarget,portfolioSummary,committedAll:totalCommitted+varReserved};
 }
 
 /* ===================== PROJECTION (18 months) ===================== */
@@ -810,6 +841,10 @@ let renderTimer;
 function renderSoon(){ clearTimeout(renderTimer); renderTimer=setTimeout(render,150); }
 function addItem(list,base){ state[list].push(Object.assign({id:uid()},base)); scheduleSave();render(); }
 function removeItem(list,id){
+  if(list==='variable'){
+    const v=state.variable.find(x=>x.id===id);
+    if(v && (Number(v.spent)>0) && !confirm('Esta categoría tiene gastos registrados. ¿Eliminarla igual?')) return;
+  }
   if(list==='projects'){
     if(!confirm('¿Eliminar el proyecto y sus archivos adjuntos?')) return;
     files.filter(f=>f.projectId===id).forEach(f=>fileTx(st=>st.delete(f.id)));
@@ -846,6 +881,7 @@ function reopenMonth(){
   if(!state.pending) state.pending = {month:state.month, income:copy(state.income), variable:copy(state.variable), debts:copy(state.debts)};
   ['income','fixed','variable','debts','investItems'].forEach(k=>state[k]=copy(last[k]));
   ['month','savingsPercent','investPercent','savingsBalance','investBalance'].forEach(k=>state[k]=last[k]);
+  normalizeVariables(state.variable);
   history.shift();
   saveHistory(); scheduleSave(); activeTab='resumen'; render();
 }
@@ -886,7 +922,7 @@ function closeMonth(){
   const newMonthLabel = nextMonth.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
   state.month = newMonthLabel.charAt(0).toUpperCase()+newMonthLabel.slice(1);
   state.income = [];
-  state.variable = (state.variable||[]).map(v=>({...v, spent:0}));
+  state.variable = (state.variable||[]).map(v=>({...v, spent:0, entries:[]}));
   state.debts = (state.debts||[]).map(d=>({...d, paid:false,
     ...(d.type==='cuotas' && d.paid && debtRemainingInstallments(d)>0 ? {paidInstallments:(Number(d.paidInstallments)||0)+1} : {})}));
   state.savingsBalance = (Number(state.savingsBalance)||0) + t.savingsAmt;
@@ -900,7 +936,7 @@ function closeMonth(){
   const p = state.pending;
   if(p && p.month===state.month){
     state.income = p.income;
-    state.variable.forEach(v=>{ const o=p.variable.find(x=>x.id===v.id); if(o) v.spent=o.spent; });
+    state.variable.forEach(v=>{ const o=p.variable.find(x=>x.id===v.id); if(o){ v.entries=o.entries; v.spent=o.spent; } });
     state.debts.forEach(d=>{ const o=p.debts.find(x=>x.id===d.id); if(o) d.paid=o.paid; });
     delete state.pending;
   }
@@ -1064,8 +1100,8 @@ function renderHeader(t){
     </div>
     <div class="summary-row">
       <div class="summary-cell"><div class="label">Ingreso total</div><div class="value mono">${fmt(t.totalIncome)}</div></div>
-      <div class="summary-cell"><div class="label">Comprometido</div><div class="value mono">${fmt(t.totalCommitted)}</div></div>
-      <div class="summary-cell ${t.realRemaining<0?'neg':'pos'}"><div class="label">${t.realRemaining<0?'Falta cubrir':'Disponible real'}</div><div class="value mono">${fmt(Math.abs(t.realRemaining))}</div></div>
+      <div class="summary-cell"><div class="label">Comprometido</div><div class="value mono">${fmt(t.committedAll)}</div></div>
+      <div class="summary-cell ${t.freeAfterBudgets<0?'neg':'pos'}"><div class="label">${t.freeAfterBudgets<0?'Falta cubrir':'Disponible real'}</div><div class="value mono">${fmt(Math.abs(t.freeAfterBudgets))}</div><div style="font-size:9.5px;opacity:.6;margin-top:2px">tras reservar ${fmt(t.varReserved)} de variables</div></div>
     </div>
   </div>`;
 }
@@ -1100,8 +1136,8 @@ function generateTips(t){
       const ex=v.spent-v.budget;
       tips.push({l:'alert',h:`<b>"${esc(v.name||'Sin nombre')}" superó el presupuesto</b> por ${fmt(ex)}. Ajustá el límite o recortá ese gasto el próximo mes.`});
     });
-  if(t.realRemaining<0) tips.push({l:'alert',h:`<b>Déficit de ${fmt(Math.abs(t.realRemaining))} este mes.</b> Revisá los gastos variables más altos.`});
-  else if(t.realRemaining>0) tips.push({l:'success',h:`Sobran <b>${fmt(t.realRemaining)}</b> sin asignar. Considerá sumarlos al fondo de emergencia o a tus proyectos.`});
+  if(t.freeAfterBudgets<0) tips.push({l:'alert',h:`<b>Déficit de ${fmt(Math.abs(t.freeAfterBudgets))} este mes.</b> Revisá los gastos variables más altos.`});
+  else if(t.freeAfterBudgets>0) tips.push({l:'success',h:`Sobran <b>${fmt(t.freeAfterBudgets)}</b> sin asignar. Considerá sumarlos al fondo de emergencia o a tus proyectos.`});
   if(t.totalVarSpent>t.totalIncome*0.5) tips.push({l:'warn',h:'Gastos variables superan el 50% del ingreso. Regla 50/30/20: 50% necesidades, 30% deseos, 20% ahorro/inversión.'});
   const ef=state.emergency;
   if(t.emergTarget>0){
@@ -1186,17 +1222,20 @@ function renderVariables(){
   const list=state.variable||[];
   const rows=list.length?list.map(it=>{
     const over=Number(it.budget)>0&&Number(it.spent)>Number(it.budget);
+    const open=openVar===it.id;
+    const ents=(it.entries||[]).map(e=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:12.5px"><span>${esc(e.date||'')} ${esc(e.desc||'Gasto')}</span><span><b class="mono">${fmt(e.amount)}</b> <button class="row-del" onclick="removeVarEntry('${it.id}','${e.id}')" title="Eliminar gasto">✕</button></span></div>`).join('')||'<div style="font-size:12px;opacity:.6">Sin gastos cargados</div>';
     return `<tr>
       <td><input type="text" data-fk="variable:${it.id}:name" value="${esc(it.name||'')}" placeholder="Categoría" oninput="updateItem('variable','${it.id}','name',this.value,false)"></td>
       <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:budget" value="${it.budget===''?'':it.budget}" placeholder="0" onchange="updateItem('variable','${it.id}','budget',this.value,true)"></td>
-      <td class="num"><input type="text" inputmode="decimal" data-fk="variable:${it.id}:spent" value="${it.spent===''?'':it.spent}" placeholder="0" style="${over?'color:#B6452C;font-weight:700':''}" onchange="updateItem('variable','${it.id}','spent',this.value,true)"></td>
+      <td class="num"><button onclick="toggleVar('${it.id}')" style="background:none;border:1px solid #ccc;border-radius:6px;padding:5px 8px;cursor:pointer;font-weight:700;${over?'color:#B6452C':''}">${fmt(it.spent)} ${open?'▴':'▾'}</button></td>
       <td><button class="row-del" onclick="removeItem('variable','${it.id}')">✕</button></td>
-    </tr>`;
+    </tr>${open?`<tr><td colspan="4" style="background:var(--paper-dim);padding:8px 12px">${ents}
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="ve-d" type="text" placeholder="Detalle (opcional)" style="flex:2;min-width:120px"><input id="ve-a" type="text" inputmode="decimal" placeholder="Monto" style="flex:1;min-width:80px" onkeydown="if(event.key==='Enter')addVarEntry('${it.id}')"><button class="add-row-btn" style="margin:0" onclick="addVarEntry('${it.id}')">+ Gasto</button></div></td></tr>`:''}`;
   }).join(''):`<tr><td colspan="4"><div class="empty-state">Agregá categorías como comida, transporte, ocio…</div></td></tr>`;
   const tb=sum(list,'budget'), ts=sum(list,'spent');
-  return `<h2 class="section-title">Gastos variables</h2><p class="section-sub">Presupuestá por categoría y registrá lo gastado para detectar desvíos.</p>
+  return `<h2 class="section-title">Gastos variables</h2><p class="section-sub">Presupuestá por categoría y tocá el monto gastado para sumar o quitar cada gasto.</p>
   <div class="card"><table class="ledger"><thead><tr><th>Categoría</th><th style="text-align:right">Presupuestado</th><th style="text-align:right">Gastado</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-  <button class="add-row-btn" onclick="addItem('variable',{name:'',budget:0,spent:0})">+ Agregar categoría</button>
+  <button class="add-row-btn" onclick="addItem('variable',{name:'',budget:0,spent:0,entries:[]})">+ Agregar categoría</button>
   <div class="totals-line"><span>Presupuestado</span><span class="mono">${fmt(tb)}</span></div>
   <div class="totals-line" style="border-top:none;padding-top:0"><span>Gastado</span><span class="mono" style="${ts>tb?'color:#B6452C':''}">${fmt(ts)}</span></div></div>`;
 }
